@@ -153,6 +153,20 @@ describe("player engine", () => {
 		expect(audio().currentTime).toBe(10);
 	});
 
+	it("keeps the latest fractional seek while the duration is unknown", async () => {
+		const { player } = await loadEngine();
+
+		player.playQueue([makeTrack({ duration: null })], 0, {
+			startAtFraction: 0.8,
+		});
+		player.seekToFraction(0.2);
+
+		audio().duration = 100;
+		audio().emit("loadedmetadata");
+
+		expect(audio().currentTime).toBe(20);
+	});
+
 	it("still applies the start position when nothing seeks first", async () => {
 		const { player } = await loadEngine();
 

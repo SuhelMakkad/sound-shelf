@@ -538,7 +538,17 @@ export const player = {
 
 	/** Seeks to a fraction (0..1) of the current track. */
 	seekToFraction(fraction: number) {
-		if (element) player.seek(clamp(fraction, 0, 1) * readDuration(element));
+		if (!element || playerStore.get().index < 0) return;
+
+		const duration = readDuration(element);
+
+		// Without a duration yet, the latest request waits for metadata.
+		if (!duration) {
+			pendingSeekFraction = clamp(fraction, 0, 1);
+			return;
+		}
+
+		player.seek(clamp(fraction, 0, 1) * duration);
 	},
 
 	setVolume(volume: number) {
