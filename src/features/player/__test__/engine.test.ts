@@ -244,6 +244,25 @@ describe("player engine", () => {
 			expect(playerStore.get().queue[0].url).toBe(fresh.url);
 		});
 
+		it("updates the lock screen from the refreshed record", async () => {
+			const { player } = await loadEngine();
+			const thumbnail = "https://example.org/cover.jpg";
+			const fresh = makeTrack({
+				url: "https://cdn.example.org/new.mp3",
+				thumbnail,
+				mature: true,
+			});
+
+			player.setTrackResolver(async () => fresh);
+			player.playQueue([makeTrack({ thumbnail })]);
+			expect(session.metadata?.artwork).toEqual([{ src: thumbnail }]);
+
+			fail(audio());
+			await flush();
+
+			expect(session.metadata?.artwork).toEqual([]);
+		});
+
 		it("does not resume when the user paused during the refresh", async () => {
 			const { player, playerStore } = await loadEngine();
 			const refresh = deferred<Audio>();

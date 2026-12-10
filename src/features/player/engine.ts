@@ -195,6 +195,9 @@ function recoverFromMediaError(audio: HTMLAudioElement) {
 				queue: queue.map((item, i) => (i === index ? fresh : item)),
 			});
 
+			// The refreshed record may differ (title, artwork, sensitivity).
+			updateMediaMetadata(fresh);
+
 			audio.src = fresh.url;
 
 			if (playIntent) playElement(audio, token);
