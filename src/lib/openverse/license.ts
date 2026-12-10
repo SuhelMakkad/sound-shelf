@@ -62,29 +62,35 @@ const UNKNOWN: LicenseTerms = {
 	shareAlike: false,
 };
 
+/** Own keys only: a code such as "__proto__" must not reach Object.prototype. */
+function isKnownLicense(code: string) {
+	return Object.hasOwn(TERMS, code);
+}
+
 export function licenseTerms(audio: Pick<Audio, "license">): LicenseTerms {
 	const code = audio.license.toLowerCase();
 
-	// Own keys only: a code such as "__proto__" must not reach Object.prototype.
-	return Object.hasOwn(TERMS, code) ? TERMS[code] : UNKNOWN;
+	return isKnownLicense(code) ? TERMS[code] : UNKNOWN;
 }
 
 /** A one-sentence, plain-language summary of what the license allows. */
 export function describeLicense(audio: Pick<Audio, "license">) {
 	const code = audio.license.toLowerCase();
-	const terms = licenseTerms(audio);
+
+	// Nothing is promised for a license we do not recognise.
+	if (!isKnownLicense(code))
+		return "Check the license before reuse; attribution is required.";
+
+	const terms = TERMS[code];
 
 	if (!terms.attribution)
 		return "Public domain: free to use for any purpose, no attribution required.";
 
-	if (code.endsWith("sampling+")) {
-		return code.startsWith("nc")
-			? "Sampling only: may be sampled or creatively transformed into a new work, with attribution, non-commercially; not for advertising or simple syncing to video."
-			: "Sampling only: may be sampled or creatively transformed into a new work, with attribution, including commercially; not for advertising or simple syncing to video, and the whole work may only be shared non-commercially.";
-	}
+	if (code === "nc-sampling+")
+		return "Sampling only: may be sampled or creatively transformed into a new work, with attribution, non-commercially; not for advertising or simple syncing to video.";
 
-	if (!(code in TERMS))
-		return "Check the license before reuse; attribution is required.";
+	if (code === "sampling+")
+		return "Sampling only: may be sampled or creatively transformed into a new work, with attribution, including commercially; not for advertising or simple syncing to video, and the whole work may only be shared non-commercially.";
 
 	const parts = ["Free to use with attribution"];
 	if (!terms.commercial) parts.push("non-commercial only");

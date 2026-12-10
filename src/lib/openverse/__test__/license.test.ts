@@ -12,7 +12,9 @@ describe("licenseTerms", () => {
 				attribution: true,
 				shareAlike: false,
 			});
-			expect(describeLicense({ license })).not.toMatch(/public domain/i);
+			expect(describeLicense({ license })).toBe(
+				"Check the license before reuse; attribution is required.",
+			);
 		}
 
 		expect(
@@ -69,6 +71,17 @@ describe("describeLicense", () => {
 		expect(describeLicense({ license: "sampling+" })).toMatch(
 			/^Sampling only: .* not for advertising or simple syncing to video/,
 		);
+		expect(describeLicense({ license: "NC-Sampling+" })).toMatch(
+			/^Sampling only: .*non-commercially/,
+		);
+	});
+
+	it("promises nothing for unknown codes, even ones that look familiar", () => {
+		for (const license of ["mystery-sampling+", "by-xyz", "__proto__"]) {
+			expect(describeLicense({ license })).toBe(
+				"Check the license before reuse; attribution is required.",
+			);
+		}
 	});
 });
 
