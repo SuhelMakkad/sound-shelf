@@ -79,8 +79,16 @@ function deferred<T>() {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+class FakeMediaMetadata {
+	artwork: { src: string }[];
+
+	constructor(init: { artwork?: { src: string }[] }) {
+		this.artwork = init.artwork ?? [];
+	}
+}
+
 const session = {
-	metadata: null,
+	metadata: null as FakeMediaMetadata | null,
 	playbackState: "none",
 	setActionHandler: vi.fn(),
 	setPositionState: vi.fn(),
@@ -104,6 +112,7 @@ function audio() {
 
 beforeEach(() => {
 	FakeAudio.instances = [];
+	session.metadata = null;
 	session.setPositionState.mockClear();
 
 	vi.stubGlobal("Audio", FakeAudio);
@@ -114,6 +123,7 @@ beforeEach(() => {
 		MEDIA_ERR_SRC_NOT_SUPPORTED: 4,
 	});
 	vi.stubGlobal("navigator", { ...navigator, mediaSession: session });
+	vi.stubGlobal("MediaMetadata", FakeMediaMetadata);
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -165,6 +175,17 @@ describe("player engine", () => {
 		audio().emit("loadedmetadata");
 
 		expect(audio().currentTime).toBe(20);
+	});
+
+	it("never sends a sensitive track's thumbnail to the lock screen", async () => {
+		const { player } = await loadEngine();
+		const thumbnail = "https://example.org/cover.jpg";
+
+		player.playQueue([makeTrack({ id: "safe", thumbnail })]);
+		expect(session.metadata?.artwork).toEqual([{ src: thumbnail }]);
+
+		player.playQueue([makeTrack({ id: "flagged", thumbnail, mature: true })]);
+		expect(session.metadata?.artwork).toEqual([]);
 	});
 
 	it("still applies the start position when nothing seeks first", async () => {

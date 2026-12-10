@@ -10,6 +10,7 @@ import {
 	displayCreator,
 	displaySource,
 	displayTitle,
+	isSensitive,
 } from "#/lib/openverse";
 import { patchState } from "#/lib/store";
 import {
@@ -370,7 +371,9 @@ function updateMediaMetadata(track: Audio) {
 		title: displayTitle(track),
 		artist: displayCreator(track),
 		album: displaySource(track.source),
-		artwork: track.thumbnail ? [{ src: track.thumbnail }] : [],
+		// Like in-app artwork, never show a flagged track's image.
+		artwork:
+			track.thumbnail && !isSensitive(track) ? [{ src: track.thumbnail }] : [],
 	});
 }
 
