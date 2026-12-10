@@ -36,7 +36,7 @@ type PersistedLibrary = Pick<LibraryState, "liked" | "history">;
 
 /**
  * What a like toggle did. `full`: nothing changed. `unsaved`: the change
- * applied in this tab, but storage refused it, so a reload will lose it.
+ * applied in this tab, but storage refused it, so it may not be kept.
  */
 export type LikeResult = "liked" | "unliked" | "full" | "unsaved";
 

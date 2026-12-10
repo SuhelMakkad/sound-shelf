@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import type { Audio } from "#/lib/openverse";
 import { displayTitle } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
+import { notifyUnsaved } from "../notify-unsaved";
 import { library, MAX_LIKED, useIsLiked } from "../store";
 
 interface LikeButtonProps {
@@ -39,14 +40,7 @@ export function LikeButton({
 					});
 				}
 
-				if (result === "unsaved") {
-					// One toast however many times it happens.
-					toast.error("Couldn't save to this device", {
-						id: "library-unsaved",
-						description:
-							"Changes to your Liked list will be lost when you close this tab. Check that this site is allowed to store data.",
-					});
-				}
+				if (result === "unsaved") notifyUnsaved();
 			}}
 			className={cn(
 				"rounded-full text-muted-foreground hover:text-foreground",
