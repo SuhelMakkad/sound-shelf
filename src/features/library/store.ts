@@ -34,8 +34,11 @@ interface StoredLibrary {
 
 type PersistedLibrary = Pick<LibraryState, "liked" | "history">;
 
-/** What a like toggle did; `full` means nothing changed. */
-export type LikeResult = "liked" | "unliked" | "full";
+/**
+ * What a like toggle did. `full`: nothing changed. `unsaved`: the change
+ * applied in this tab, but storage refused it, so a reload will lose it.
+ */
+export type LikeResult = "liked" | "unliked" | "full" | "unsaved";
 
 const EMPTY_LIBRARY: LibraryState = { liked: [], history: [], hydrated: false };
 
@@ -88,21 +91,25 @@ function readStorage(): PersistedLibrary {
 	}
 }
 
+/** False when storage is full or disabled; the in-memory state stays. */
 function writeStorage({ liked, history }: LibraryState) {
 	const stored: StoredLibrary = { version: STORAGE_VERSION, liked, history };
 
 	try {
 		window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+		return true;
 	} catch {
-		// Quota exceeded or storage disabled; keep the in-memory state.
+		return false;
 	}
 }
 
+/** Applies a change and saves it; returns whether the save worked. */
 function update(recipe: (state: LibraryState) => LibraryState) {
 	const next = recipe(libraryStore.get());
 
 	libraryStore.setState(() => next);
-	writeStorage(next);
+
+	return writeStorage(next);
 }
 
 export const library = {
@@ -110,20 +117,23 @@ export const library = {
 		const { liked } = libraryStore.get();
 
 		if (liked.some((item) => item.id === track.id)) {
-			update((state) => ({
+			const saved = update((state) => ({
 				...state,
 				liked: state.liked.filter((item) => item.id !== track.id),
 			}));
 
-			return "unliked";
+			return saved ? "unliked" : "unsaved";
 		}
 
 		// Likes are the user's own picks: never evict one to make room.
 		if (liked.length >= MAX_LIKED) return "full";
 
-		update((state) => ({ ...state, liked: [slim(track), ...state.liked] }));
+		const saved = update((state) => ({
+			...state,
+			liked: [slim(track), ...state.liked],
+		}));
 
-		return "liked";
+		return saved ? "liked" : "unsaved";
 	},
 
 	/**

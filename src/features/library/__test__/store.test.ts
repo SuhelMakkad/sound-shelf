@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTrack } from "#/test/fixtures";
 import { library, libraryStore, MAX_LIKED } from "../store";
 
@@ -29,6 +29,19 @@ describe("likes", () => {
 		expect(
 			storedLibrary().liked.map((track: { id: string }) => track.id),
 		).toEqual(["b"]);
+	});
+
+	it("reports a like that storage refused, keeping it for this tab", () => {
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("Quota exceeded", "QuotaExceededError");
+		});
+
+		const track = makeTrack({ id: "a" });
+
+		expect(library.toggleLike(track)).toBe("unsaved");
+		expect(libraryStore.get().liked.map((item) => item.id)).toEqual(["a"]);
+		expect(library.toggleLike(track)).toBe("unsaved");
+		expect(libraryStore.get().liked).toEqual([]);
 	});
 
 	it("refuses a like past the limit instead of evicting an older one", () => {

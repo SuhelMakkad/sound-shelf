@@ -31,9 +31,20 @@ export function LikeButton({
 			}
 			title={liked ? "Remove from Liked" : "Add to Liked"}
 			onClick={() => {
-				if (library.toggleLike(track) === "full") {
+				const result = library.toggleLike(track);
+
+				if (result === "full") {
 					toast.error("Your Liked list is full", {
 						description: `You can keep up to ${MAX_LIKED} liked tracks on this device. Remove one to add another.`,
+					});
+				}
+
+				if (result === "unsaved") {
+					// One toast however many times it happens.
+					toast.error("Couldn't save to this device", {
+						id: "library-unsaved",
+						description:
+							"Changes to your Liked list will be lost when you close this tab. Check that this site is allowed to store data.",
 					});
 				}
 			}}
