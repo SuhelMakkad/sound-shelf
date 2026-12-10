@@ -173,15 +173,17 @@ export const library = {
 		});
 	},
 
+	/** Returns false when storage refused the change (it applies in this tab). */
 	removeFromHistory(id: string) {
-		update((state) => ({
+		return update((state) => ({
 			...state,
 			history: state.history.filter((entry) => entry.track.id !== id),
 		}));
 	},
 
+	/** Returns false when storage refused the change (it applies in this tab). */
 	clearHistory() {
-		update((state) => ({ ...state, history: [] }));
+		return update((state) => ({ ...state, history: [] }));
 	},
 
 	/**

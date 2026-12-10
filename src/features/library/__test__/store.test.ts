@@ -65,6 +65,19 @@ describe("likes", () => {
 	});
 });
 
+describe("history", () => {
+	it("reports a history clear that storage refused", () => {
+		library.recordPlay(makeTrack({ id: "a" }));
+		vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("Quota exceeded", "QuotaExceededError");
+		});
+
+		expect(library.clearHistory()).toBe(false);
+		expect(libraryStore.get().history).toEqual([]);
+		expect(storedLibrary().history).toHaveLength(1);
+	});
+});
+
 describe("refreshTrack", () => {
 	it("replaces saved copies with fresh metadata, keeping order", () => {
 		library.toggleLike(makeTrack({ id: "a" }));

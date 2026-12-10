@@ -8,6 +8,7 @@ import {
 	TrackList,
 } from "#/features/audio/components/track-list";
 import { LibraryTracksSkeleton } from "#/features/library/components/library-skeleton";
+import { notifyUnsaved } from "#/features/library/notify-unsaved";
 import { library, useLibrary } from "#/features/library/store";
 import { cn } from "#/lib/utils";
 
@@ -144,7 +145,9 @@ function RecentlyPlayed() {
 				<Button
 					variant="ghost"
 					className="rounded-full text-muted-foreground"
-					onClick={() => library.clearHistory()}
+					onClick={() => {
+						if (!library.clearHistory()) notifyUnsaved();
+					}}
 				>
 					Clear history
 				</Button>
