@@ -78,6 +78,56 @@ describe("history", () => {
 	});
 });
 
+describe("several tabs", () => {
+	/** A second copy of the store: another tab sharing this storage. */
+	async function openTab() {
+		vi.resetModules();
+
+		const tab = await import("../store");
+		const close = tab.library.hydrate();
+
+		return { ...tab, close };
+	}
+
+	const ids = (tracks: { id: string }[]) => tracks.map((track) => track.id);
+
+	it("does not undo a like saved by a tab it has not heard from yet", async () => {
+		const tabA = await openTab();
+		const tabB = await openTab();
+
+		expect(tabA.library.toggleLike(makeTrack({ id: "a" }))).toBe("liked");
+
+		// Tab B has not received tab A's storage event yet.
+		tabB.library.recordPlay(makeTrack({ id: "b" }));
+
+		expect(ids(storedLibrary().liked)).toEqual(["a"]);
+		expect(
+			storedLibrary().history.map(
+				(entry: { track: { id: string } }) => entry.track.id,
+			),
+		).toEqual(["b"]);
+		expect(ids(tabB.libraryStore.get().liked)).toEqual(["a"]);
+
+		tabA.close();
+		tabB.close();
+	});
+
+	it("does not duplicate a like the other tab already saved", async () => {
+		const tabA = await openTab();
+		const tabB = await openTab();
+		const track = makeTrack({ id: "a" });
+
+		tabA.library.toggleLike(track);
+
+		// Tab B still shows an empty heart; pressing it means "like".
+		expect(tabB.library.toggleLike(track)).toBe("liked");
+		expect(ids(storedLibrary().liked)).toEqual(["a"]);
+
+		tabA.close();
+		tabB.close();
+	});
+});
+
 describe("refreshTrack", () => {
 	it("replaces saved copies with fresh metadata, keeping order", () => {
 		library.toggleLike(makeTrack({ id: "a" }));

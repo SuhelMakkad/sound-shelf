@@ -70,13 +70,26 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
 	return isTrack(entry.track) && typeof entry.playedAt === "number";
 }
 
-function readStorage(): PersistedLibrary {
+/**
+ * The stored text this tab last read or wrote. When storage holds anything
+ * else, another tab has saved since, and changes must start from its version.
+ */
+let lastSeen: string | null = null;
+
+/** The stored library text, or `undefined` when storage cannot be read. */
+function readRaw(): string | null | undefined {
+	try {
+		return window.localStorage.getItem(LIBRARY_STORAGE_KEY);
+	} catch {
+		return undefined;
+	}
+}
+
+function parseLibrary(raw: string | null | undefined): PersistedLibrary {
 	const empty = { liked: [], history: [] };
+	if (!raw) return empty;
 
 	try {
-		const raw = window.localStorage.getItem(LIBRARY_STORAGE_KEY);
-		if (!raw) return empty;
-
 		const parsed = JSON.parse(raw) as Partial<StoredLibrary>;
 		if (parsed.version !== STORAGE_VERSION) return empty;
 
@@ -91,47 +104,81 @@ function readStorage(): PersistedLibrary {
 	}
 }
 
+function readStorage(): PersistedLibrary {
+	const raw = readRaw();
+	if (raw !== undefined) lastSeen = raw;
+
+	return parseLibrary(raw);
+}
+
 /** False when storage is full or disabled; the in-memory state stays. */
 function writeStorage({ liked, history }: LibraryState) {
 	const stored: StoredLibrary = { version: STORAGE_VERSION, liked, history };
+	const text = JSON.stringify(stored);
 
 	try {
-		window.localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(stored));
+		window.localStorage.setItem(LIBRARY_STORAGE_KEY, text);
+		lastSeen = text;
+
 		return true;
 	} catch {
 		return false;
 	}
 }
 
-/** Applies a change and saves it; returns whether the save worked. */
+/**
+ * Applies a change and saves it; returns whether the save worked (true when
+ * there was nothing to save). Every tab writes the whole library, so a change
+ * starts from what another tab saved, if it saved after this tab last looked,
+ * rather than from this tab's copy: otherwise that save would be undone
+ * before its storage event arrived here.
+ */
 function update(recipe: (state: LibraryState) => LibraryState) {
-	const next = recipe(libraryStore.get());
+	const current = libraryStore.get();
+	const raw = readRaw();
+	const base =
+		raw !== undefined && raw !== lastSeen
+			? { ...parseLibrary(raw), hydrated: current.hydrated }
+			: current;
 
-	libraryStore.setState(() => next);
+	if (raw !== undefined) lastSeen = raw;
 
-	return writeStorage(next);
+	const next = recipe(base);
+	if (next !== current) libraryStore.setState(() => next);
+
+	return next === base ? true : writeStorage(next);
 }
 
 export const library = {
 	toggleLike(track: Audio): LikeResult {
-		const { liked } = libraryStore.get();
+		const isLiked = (state: LibraryState) =>
+			state.liked.some((item) => item.id === track.id);
 
-		if (liked.some((item) => item.id === track.id)) {
-			const saved = update((state) => ({
-				...state,
-				liked: state.liked.filter((item) => item.id !== track.id),
-			}));
+		// The heart the user pressed decides; the latest saved library is
+		// what changes (see update).
+		if (isLiked(libraryStore.get())) {
+			const saved = update((state) =>
+				isLiked(state)
+					? {
+							...state,
+							liked: state.liked.filter((item) => item.id !== track.id),
+						}
+					: state,
+			);
 
 			return saved ? "unliked" : "unsaved";
 		}
 
-		// Likes are the user's own picks: never evict one to make room.
-		if (liked.length >= MAX_LIKED) return "full";
+		const saved = update((state) => {
+			if (isLiked(state)) return state;
 
-		const saved = update((state) => ({
-			...state,
-			liked: [slim(track), ...state.liked],
-		}));
+			// Likes are the user's own picks: never evict one to make room.
+			if (state.liked.length >= MAX_LIKED) return state;
+
+			return { ...state, liked: [slim(track), ...state.liked] };
+		});
+
+		if (!isLiked(libraryStore.get())) return "full";
 
 		return saved ? "liked" : "unsaved";
 	},
