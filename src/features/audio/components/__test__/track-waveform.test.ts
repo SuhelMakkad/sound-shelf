@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveByKey } from "../track-waveform";
+import { moveByKey, waveformAria } from "../track-waveform";
 
 describe("moveByKey", () => {
 	it("steps with the arrows and clamps to the ends", () => {
@@ -19,5 +19,29 @@ describe("moveByKey", () => {
 	it("ignores other keys", () => {
 		expect(moveByKey("Enter", 0.5, 0.05)).toBeNull();
 		expect(moveByKey("a", 0.5, 0.05)).toBeNull();
+	});
+});
+
+describe("waveformAria", () => {
+	it("counts in seconds once the length is known", () => {
+		expect(waveformAria(65, 200, null)).toEqual({
+			max: 200,
+			now: 65,
+			text: "1:05 of 3:20",
+		});
+	});
+
+	it("counts in percent while the length is unknown", () => {
+		// A seek can set a time before metadata says how long the track is.
+		expect(waveformAria(10, 0, null)).toEqual({
+			max: 100,
+			now: 0,
+			text: "0:10, length not known yet",
+		});
+		expect(waveformAria(0, 0, 0.25)).toEqual({
+			max: 100,
+			now: 25,
+			text: "25% of the track",
+		});
 	});
 });

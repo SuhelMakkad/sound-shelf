@@ -40,6 +40,36 @@ export function moveByKey(key: string, from: number, step: number) {
 	return move ? Math.min(1, Math.max(0, move())) : null;
 }
 
+/**
+ * The slider's ARIA values. Until the track's length is known (no metadata
+ * yet and none from Openverse) it counts in percent of the track, so the
+ * value can never exceed the maximum.
+ */
+export function waveformAria(
+	time: number,
+	duration: number,
+	fraction: number | null,
+) {
+	if (duration > 0) {
+		return {
+			max: Math.round(duration),
+			now: Math.round(Math.min(time, duration)),
+			text: `${formatSeconds(time)} of ${formatSeconds(duration)}`,
+		};
+	}
+
+	const percent = Math.round((fraction ?? 0) * 100);
+
+	return {
+		max: 100,
+		now: percent,
+		text:
+			fraction === null
+				? `${formatSeconds(time)}, length not known yet`
+				: `${percent}% of the track`,
+	};
+}
+
 function fractionFromPointer(event: PointerEvent<HTMLDivElement>) {
 	const rect = event.currentTarget.getBoundingClientRect();
 
@@ -129,6 +159,7 @@ export function TrackWaveform({
 	}
 
 	const shownTime = preview !== null ? preview * duration : currentTime;
+	const aria = waveformAria(shownTime, duration, preview);
 	const title = displayTitle(track);
 
 	return (
@@ -137,9 +168,9 @@ export function TrackWaveform({
 			tabIndex={0}
 			aria-label={isCurrent ? `Seek in ${title}` : `Play ${title} from`}
 			aria-valuemin={0}
-			aria-valuemax={Math.round(duration)}
-			aria-valuenow={Math.round(shownTime)}
-			aria-valuetext={`${formatSeconds(shownTime)} of ${formatSeconds(duration)}`}
+			aria-valuemax={aria.max}
+			aria-valuenow={aria.now}
+			aria-valuetext={aria.text}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
@@ -159,7 +190,7 @@ export function TrackWaveform({
 
 			<div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground">
 				<span>{formatSeconds(shownTime)}</span>
-				<span>{formatSeconds(duration)}</span>
+				<span>{duration > 0 ? formatSeconds(duration) : "--:--"}</span>
 			</div>
 		</div>
 	);
