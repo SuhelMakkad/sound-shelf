@@ -1,8 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { makeTrack } from "#/test/fixtures";
+import { formatLicense } from "../format";
 import { attributionText, describeLicense, licenseTerms } from "../license";
 
 describe("licenseTerms", () => {
+	it("grants nothing to codes named like Object.prototype members", () => {
+		for (const license of ["__proto__", "constructor", "toString"]) {
+			expect(licenseTerms({ license })).toEqual({
+				commercial: false,
+				modification: false,
+				attribution: true,
+				shareAlike: false,
+			});
+			expect(describeLicense({ license })).not.toMatch(/public domain/i);
+		}
+
+		expect(
+			formatLicense({ license: "constructor", license_version: null }),
+		).toBe("CC CONSTRUCTOR");
+	});
+
 	it("allows everything without credit for public-domain works", () => {
 		expect(licenseTerms({ license: "cc0" })).toEqual({
 			commercial: true,

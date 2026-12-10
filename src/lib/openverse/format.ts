@@ -50,8 +50,7 @@ export function formatLicense(
 	audio: Pick<Audio, "license" | "license_version">,
 ) {
 	const code = audio.license.toLowerCase();
-	const named = LICENSE_NAMES[code];
-	if (named) return named;
+	if (Object.hasOwn(LICENSE_NAMES, code)) return LICENSE_NAMES[code];
 
 	const version = audio.license_version ? ` ${audio.license_version}` : "";
 

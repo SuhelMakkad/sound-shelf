@@ -63,7 +63,10 @@ const UNKNOWN: LicenseTerms = {
 };
 
 export function licenseTerms(audio: Pick<Audio, "license">): LicenseTerms {
-	return TERMS[audio.license.toLowerCase()] ?? UNKNOWN;
+	const code = audio.license.toLowerCase();
+
+	// Own keys only: a code such as "__proto__" must not reach Object.prototype.
+	return Object.hasOwn(TERMS, code) ? TERMS[code] : UNKNOWN;
 }
 
 /** A one-sentence, plain-language summary of what the license allows. */

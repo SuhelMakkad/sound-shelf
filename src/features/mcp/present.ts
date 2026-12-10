@@ -17,11 +17,25 @@ import {
 	licenseTerms,
 	uniqueTagNames,
 } from "#/lib/openverse";
-import { type AudioFile, audioFiles, directFile, type FileType } from "./files";
+import {
+	type AudioFile,
+	audioFiles,
+	boundedUrl,
+	directFile,
+	type FileType,
+} from "./files";
 import type { SearchFilters, SearchOutcome } from "./search";
 
 const MAX_TITLE = 120;
 const MAX_TAG = 32;
+const MAX_LABEL = 60;
+const DETAIL_GENRES = 5;
+/**
+ * Credits longer than this are not shown: they are a provider's data error,
+ * and a cut-down credit would not satisfy the license. The listen page has
+ * the full text.
+ */
+const MAX_ATTRIBUTION = 1_000;
 const ROW_TAGS = 5;
 const DETAIL_TAGS = 20;
 
@@ -65,9 +79,9 @@ export function licenseSummary(audio: Audio): LicenseSummary {
 	const terms = licenseTerms(audio);
 
 	return {
-		code: audio.license,
-		name: formatLicense(audio),
-		url: audio.license_url,
+		code: clip(audio.license, MAX_LABEL),
+		name: clip(formatLicense(audio), MAX_LABEL),
+		url: boundedUrl(audio.license_url),
 		commercial_use: terms.commercial,
 		modification: terms.modification,
 		attribution_required: terms.attribution,
@@ -156,11 +170,11 @@ export function toCandidate(
 		creator: clip(displayCreator(audio), MAX_TITLE),
 		duration_seconds:
 			audio.duration == null ? null : Math.round(audio.duration / 100) / 10,
-		source: audio.source ?? "unknown",
+		source: clip(audio.source ?? "unknown", MAX_LABEL),
 		license: licenseSummary(audio),
 		tags: uniqueTagNames(audio, ROW_TAGS).map((tag) => clip(tag, MAX_TAG)),
 		listen_url: listenUrl(origin, audio.id),
-		preview_url: audio.url,
+		preview_url: boundedUrl(audio.url),
 		download: offered
 			? {
 					format: offered.format,
@@ -205,7 +219,7 @@ function candidateRow(
 		: "";
 
 	return [
-		`${index + 1}. ${candidate.title} — ${candidate.creator} · ${formatLength(audio.duration)} · ${displaySource(audio.source)}${candidate.sensitive ? " · flagged sensitive" : ""}${variantNote(results, index)}`,
+		`${index + 1}. ${candidate.title} — ${candidate.creator} · ${formatLength(audio.duration)} · ${clip(displaySource(audio.source), MAX_LABEL)}${candidate.sensitive ? " · flagged sensitive" : ""}${variantNote(results, index)}`,
 		`   ${candidate.license.name}: ${obligations(audio)}${tags}`,
 		`   id: ${candidate.id} · listen: ${candidate.listen_url}`,
 		`   file: ${fileNote(audio, fileType)}`,
@@ -329,7 +343,23 @@ export function renderDetail(audio: Audio, origin: string) {
 	const tags = uniqueTagNames(audio, DETAIL_TAGS).map((tag) =>
 		clip(tag, MAX_TAG),
 	);
-	const credit = attributionText(audio);
+	const genres = (audio.genres ?? [])
+		.slice(0, DETAIL_GENRES)
+		.map((genre) => clip(genre, MAX_TAG));
+	const album = audio.audio_set?.title
+		? clip(audio.audio_set.title, MAX_TITLE)
+		: null;
+	const sourcePage = boundedUrl(audio.foreign_landing_url);
+	const creatorPage = boundedUrl(audio.creator_url);
+
+	const fullCredit = attributionText(audio);
+	const credit = fullCredit.length <= MAX_ATTRIBUTION ? fullCredit : null;
+	const creditLine = credit
+		? license.attribution_required
+			? `Attribution (required, paste as is): ${credit}`
+			: `Attribution: not required; optional credit: ${credit}`
+		: `Attribution${license.attribution_required ? " (required)" : ""}: the credit text is ${fullCredit.length.toLocaleString("en")} characters, too long to show here. Copy it from the listen page.`;
+
 	const specs = [
 		audio.sample_rate && `${(audio.sample_rate / 1000).toFixed(1)} kHz`,
 		audio.bit_rate && `${Math.round(audio.bit_rate / 1000)} kbps`,
@@ -338,12 +368,10 @@ export function renderDetail(audio: Audio, origin: string) {
 
 	const lines = [
 		`${candidate.title} — ${candidate.creator}`,
-		`${displaySource(audio.source)} · ${formatLength(audio.duration)}${audio.genres?.length ? ` · ${audio.genres.slice(0, 3).join(", ")}` : ""}${audio.audio_set?.title ? ` · from ${clip(audio.audio_set.title, MAX_TITLE)}` : ""}`,
+		`${clip(displaySource(audio.source), MAX_LABEL)} · ${formatLength(audio.duration)}${genres.length ? ` · ${genres.slice(0, 3).join(", ")}` : ""}${album ? ` · from ${album}` : ""}`,
 		"",
 		`License: ${license.name}. ${license.summary}${license.url ? ` ${license.url}` : ""}`,
-		license.attribution_required
-			? `Attribution (required, paste as is): ${credit}`
-			: `Attribution: not required; optional credit: ${credit}`,
+		creditLine,
 		"",
 		`Listen: ${candidate.listen_url}`,
 		"Files:",
@@ -352,9 +380,8 @@ export function renderDetail(audio: Audio, origin: string) {
 			: ["- none listed"]),
 	];
 
-	if (audio.foreign_landing_url)
-		lines.push(`Source page: ${audio.foreign_landing_url}`);
-	if (audio.creator_url) lines.push(`Creator page: ${audio.creator_url}`);
+	if (sourcePage) lines.push(`Source page: ${sourcePage}`);
+	if (creatorPage) lines.push(`Creator page: ${creatorPage}`);
 	if (specs.length) lines.push(`Audio: ${specs.join(", ")}`);
 	if (tags.length) lines.push(`Tags: ${tags.join(", ")}`);
 	if (candidate.sensitive)
@@ -365,8 +392,9 @@ export function renderDetail(audio: Audio, origin: string) {
 		structured: {
 			...candidate,
 			tags,
-			genres: audio.genres ?? [],
-			album: audio.audio_set?.title ?? null,
+			genres,
+			album,
+			// null when too long to show; the text says where to find it.
 			attribution: credit,
 			files: files.map((file) => ({
 				format: file.format,
@@ -374,8 +402,8 @@ export function renderDetail(audio: Audio, origin: string) {
 				kind: file.kind,
 				requires_login: file.requiresLogin,
 			})),
-			source_page_url: audio.foreign_landing_url,
-			creator_url: audio.creator_url,
+			source_page_url: sourcePage,
+			creator_url: creatorPage,
 			sample_rate: audio.sample_rate,
 			bit_rate: audio.bit_rate,
 			filesize: audio.filesize,

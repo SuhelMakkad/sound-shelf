@@ -169,4 +169,40 @@ describe("renderDetail", () => {
 		);
 		expect(structured.files).toHaveLength(2);
 	});
+
+	it("bounds provider data, and withholds an oversized credit rather than cut it", () => {
+		const huge = "x".repeat(100_000);
+		const link = `https://provider.example/${huge}`;
+		const audio = freesound({
+			title: huge,
+			creator: huge,
+			license: huge,
+			source: huge,
+			attribution: huge,
+			genres: Array.from({ length: 50 }, () => huge),
+			audio_set: {
+				title: huge,
+				foreign_landing_url: null,
+				creator: null,
+				creator_url: null,
+				url: null,
+				filesize: null,
+				filetype: null,
+			},
+			foreign_landing_url: link,
+			creator_url: link,
+			license_url: link,
+			url: link,
+		});
+
+		const { text, structured } = renderDetail(audio, ORIGIN);
+
+		expect(text.length).toBeLessThan(3_000);
+		expect(JSON.stringify(structured).length).toBeLessThan(6_000);
+		expect(structured.attribution).toBeNull();
+		expect(text).toContain(
+			"too long to show here. Copy it from the listen page",
+		);
+		expect(text).toContain(`${ORIGIN}/audio/${audio.id}`);
+	});
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { cacheTtlSeconds, createOpenverseTransport } from "../upstream";
+import {
+	CREDENTIALS_BACKOFF_MS,
+	cacheTtlSeconds,
+	createOpenverseTransport,
+} from "../upstream";
 
 const SEARCH_URL = "https://api.openverse.org/v1/audio/?q=rain";
 
@@ -26,6 +30,11 @@ function memoryCache() {
 function tokenResponse(token = "abc", expiresIn = 3600) {
 	return json({ access_token: token, expires_in: expiresIn });
 }
+
+const isTokenCall = (input: RequestInfo | URL) =>
+	String(input).includes("auth_tokens");
+
+const CREDENTIALS = { clientId: "id", clientSecret: "secret" };
 
 describe("cacheTtlSeconds", () => {
 	it("keeps track details longer than searches", () => {
@@ -111,32 +120,94 @@ describe("createOpenverseTransport", () => {
 		expect(tokenCalls()).toHaveLength(2);
 	});
 
-	it("falls back to anonymous requests when the token is refused", async () => {
+	it("fails reads the token is refused for, without retrying, then goes anonymous", async () => {
 		const upstream = vi.fn(
 			async (input: RequestInfo | URL, init?: RequestInit) => {
-				if (String(input).includes("auth_tokens")) return tokenResponse();
+				if (isTokenCall(input)) return tokenResponse();
 
 				const auth = new Headers(init?.headers).get("Authorization");
 				return auth ? json({}, { status: 401 }) : json({ ok: true });
 			},
 		);
 		const transport = createOpenverseTransport({
-			credentials: { clientId: "id", clientSecret: "secret" },
+			credentials: CREDENTIALS,
 			fetch: upstream,
+		});
+		const reads = () =>
+			upstream.mock.calls.filter(([url]) => !isTokenCall(url));
+
+		// Three reads in flight when the token is refused: one request each.
+		const refused = await Promise.all([
+			transport(SEARCH_URL),
+			transport(`${SEARCH_URL}&page=2`),
+			transport(`${SEARCH_URL}&page=3`),
+		]);
+
+		expect(refused.map((response) => response.status)).toEqual([401, 401, 401]);
+		expect(reads()).toHaveLength(3);
+
+		const next = await transport(SEARCH_URL);
+
+		expect(await next.json()).toEqual({ ok: true });
+		expect(reads()).toHaveLength(4);
+		expect(
+			upstream.mock.calls.filter(([url]) => isTokenCall(url)),
+		).toHaveLength(1);
+	});
+
+	it("backs off after a failed token request instead of asking per read", async () => {
+		let now = 0;
+		const upstream = vi.fn(
+			async (input: RequestInfo | URL, _init?: RequestInit) =>
+				isTokenCall(input) ? json({}, { status: 401 }) : json({ ok: true }),
+		);
+		const transport = createOpenverseTransport({
+			credentials: CREDENTIALS,
+			fetch: upstream,
+			now: () => now,
+		});
+		const tokenCalls = () =>
+			upstream.mock.calls.filter(([url]) => isTokenCall(url));
+
+		await transport(SEARCH_URL);
+		await transport(`${SEARCH_URL}&page=2`);
+		await transport(`${SEARCH_URL}&page=3`);
+		expect(tokenCalls()).toHaveLength(1);
+
+		now = CREDENTIALS_BACKOFF_MS + 1;
+		await transport(SEARCH_URL);
+		expect(tokenCalls()).toHaveLength(2);
+	});
+
+	it("gives the read its full time limit after a slow token request", async () => {
+		let readSignal: AbortSignal | undefined;
+		const upstream = vi.fn(
+			async (input: RequestInfo | URL, init?: RequestInit) => {
+				if (!isTokenCall(input)) {
+					readSignal = init?.signal ?? undefined;
+					return json({ ok: true });
+				}
+
+				// The token endpoint hangs until its own time limit gives up.
+				return new Promise<Response>((_, reject) => {
+					init?.signal?.addEventListener("abort", () =>
+						reject(init.signal?.reason),
+					);
+				});
+			},
+		);
+		const transport = createOpenverseTransport({
+			credentials: CREDENTIALS,
+			fetch: upstream,
+			timeouts: { readMs: 40, tokenMs: 80 },
 		});
 
 		const response = await transport(SEARCH_URL);
-		const apiCalls = () =>
-			upstream.mock.calls.filter(
-				([url]) => !String(url).includes("auth_tokens"),
-			);
+		const headers = new Headers(upstream.mock.calls[1][1]?.headers);
 
-		expect(await response.json()).toEqual({ ok: true });
-		expect(apiCalls()).toHaveLength(2);
-
-		// Credentials stay off for a while, so later requests cost one call.
-		await transport(SEARCH_URL);
-		expect(apiCalls()).toHaveLength(3);
+		expect(response.ok).toBe(true);
+		expect(readSignal?.aborted).toBe(false);
+		expect(headers.has("Authorization")).toBe(false);
 	});
 
 	it("works anonymously when the token endpoint fails", async () => {

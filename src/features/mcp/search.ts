@@ -92,7 +92,9 @@ export function lengthBuckets(minSeconds?: number, maxSeconds?: number) {
 
 	const min = minSeconds ?? 0;
 	const max = maxSeconds ?? Number.POSITIVE_INFINITY;
-	// Strict bounds: a range ending at 120 s does not pull in 2–10 min tracks.
+	// Openverse's bands are [min, max): exactly 120 s is "medium". A range
+	// ending at 120 s still leaves that band out, because pulling in every
+	// 2–10 min track to catch exact-boundary ones halves what a search finds.
 	const buckets = LENGTH_BUCKETS.filter(
 		(bucket) => bucket.min < max && bucket.max > min,
 	);
@@ -137,7 +139,15 @@ export function toOpenverseParams(
 	if (lengths.length) params.length = lengths.join(",");
 
 	if (filters.fileType) {
-		params.extension = FILE_TYPE_EXTENSIONS[filters.fileType].join(",");
+		// Openverse indexes a Freesound track by its originals' formats, so
+		// `extension=mp3` would hide the MP3 preview every one of them has.
+		const freesoundPreviewQualifies =
+			filters.fileType === "mp3" &&
+			(!filters.source || filters.source === "freesound");
+
+		if (!freesoundPreviewQualifies) {
+			params.extension = FILE_TYPE_EXTENSIONS[filters.fileType].join(",");
+		}
 
 		// Freesound's direct files are MP3 previews; skip it rather than
 		// spend pages on results that will be filtered out.
@@ -263,6 +273,8 @@ export interface SearchRequest {
 	filters: SearchFilters;
 	limit?: number;
 	cursor?: string;
+	/** The tool call's cancellation signal. */
+	signal?: AbortSignal;
 }
 
 export interface SearchOutcome {
@@ -363,6 +375,10 @@ export async function searchAudio(
 	let exhausted = false;
 
 	for (let fetches = 0; fetches < UPSTREAM_BUDGET; fetches++) {
+		// A cancelled call starts no further reads. A read already under way
+		// finishes, since another call may be sharing it.
+		request.signal?.throwIfAborted();
+
 		const data = await catalog.search(
 			toOpenverseParams(outcome.query, filters, page),
 		);

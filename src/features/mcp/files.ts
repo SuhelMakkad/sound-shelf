@@ -22,6 +22,18 @@ export const FILE_TYPE_EXTENSIONS: Record<FileType, string[]> = {
 	aiff: ["aiff", "aif"],
 };
 
+/**
+ * Provider data is passed to agents, so it is bounded. No real file needs a
+ * longer link, and Openverse lists only a few alternate files.
+ */
+const MAX_URL_LENGTH = 2048;
+const MAX_FILES = 8;
+
+/** The link itself, or null when it is missing or implausibly long. */
+export function boundedUrl(url: string | null | undefined) {
+	return url && url.length <= MAX_URL_LENGTH ? url : null;
+}
+
 const FORMAT_ALIASES: Record<string, string> = {
 	mp32: "mp3",
 	oga: "ogg",
@@ -40,7 +52,16 @@ export interface AudioFile {
 export function normalizeFormat(filetype: string | null | undefined) {
 	const format = filetype?.trim().toLowerCase() ?? "";
 
-	return FORMAT_ALIASES[format] ?? format;
+	return Object.hasOwn(FORMAT_ALIASES, format)
+		? FORMAT_ALIASES[format]
+		: format;
+}
+
+/** A short format code such as "mp3", or "unknown". */
+function fileFormat(filetype: string | null | undefined) {
+	const format = normalizeFormat(filetype);
+
+	return /^[a-z0-9+]{1,8}$/.test(format) ? format : "unknown";
 }
 
 function isFreesound(audio: Pick<Audio, "source" | "provider">) {
@@ -61,39 +82,42 @@ export function audioFiles(
 ): AudioFile[] {
 	const files: AudioFile[] = [];
 	const freesound = isFreesound(audio);
+	const url = boundedUrl(audio.url);
+	const landingPage = boundedUrl(audio.foreign_landing_url);
 
-	if (audio.url) {
+	if (url) {
 		files.push({
-			format: normalizeFormat(audio.filetype) || "unknown",
-			url: audio.url,
+			format: fileFormat(audio.filetype),
+			url,
 			kind: freesound ? "preview" : "original",
 			requiresLogin: false,
 		});
 	}
 
 	for (const alt of audio.alt_files ?? []) {
-		if (!alt.url) continue;
+		const altUrl = boundedUrl(alt.url);
+		if (!altUrl) continue;
 
 		files.push(
 			freesound
 				? {
-						format: normalizeFormat(alt.filetype) || "unknown",
+						format: fileFormat(alt.filetype),
 						// The API download link needs OAuth; people download from
 						// the sound's page once signed in.
-						url: audio.foreign_landing_url ?? alt.url,
+						url: landingPage ?? altUrl,
 						kind: "original",
 						requiresLogin: true,
 					}
 				: {
-						format: normalizeFormat(alt.filetype) || "unknown",
-						url: alt.url,
+						format: fileFormat(alt.filetype),
+						url: altUrl,
 						kind: "original",
 						requiresLogin: false,
 					},
 		);
 	}
 
-	return files;
+	return files.slice(0, MAX_FILES);
 }
 
 /** The best file to fetch without signing in, optionally in one format. */

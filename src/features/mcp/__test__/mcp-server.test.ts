@@ -4,6 +4,7 @@ import {
 	StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
+import { OpenverseError } from "#/lib/openverse";
 import {
 	handleMcpRequest,
 	isAllowedOrigin,
@@ -203,6 +204,37 @@ describe("handleMcpRequest", () => {
 			q: "rain",
 			license_type: "commercial",
 		});
+
+		await client.close();
+	});
+
+	it("asks the model to retry when Openverse refuses the server's token", async () => {
+		const { services: deps } = services();
+		const refusing = {
+			...deps,
+			catalog: {
+				...deps.catalog,
+				search: async () => {
+					throw new OpenverseError("Unauthorized", 401);
+				},
+			},
+		};
+		const client = new Client({ name: "test", version: "1" });
+
+		await client.connect(
+			new StreamableHTTPClientTransport(new URL(ENDPOINT), {
+				fetch: (input, init) =>
+					handleMcpRequest(new Request(input, init), refusing),
+			}),
+		);
+
+		const result = await client.callTool({
+			name: "search_audio",
+			arguments: { query: "rain" },
+		});
+
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).toContain("Try the call again");
 
 		await client.close();
 	});

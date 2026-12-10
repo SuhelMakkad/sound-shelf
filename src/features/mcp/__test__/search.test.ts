@@ -58,10 +58,16 @@ describe("toOpenverseParams", () => {
 		});
 	});
 
-	it("includes Jamendo's mp32 when asking for MP3", () => {
-		expect(toOpenverseParams("piano", { fileType: "mp3" }, 1).extension).toBe(
-			"mp3,mp32",
-		);
+	it("keeps Freesound's MP3 previews in MP3 searches", () => {
+		// Openverse indexes Freesound by its originals' formats (often WAV), so
+		// an extension filter would hide previews that qualify.
+		const mp3 = (source?: "freesound" | "jamendo" | "wikimedia_audio") =>
+			toOpenverseParams("piano", { fileType: "mp3", source }, 1).extension;
+
+		expect(mp3()).toBeUndefined();
+		expect(mp3("freesound")).toBeUndefined();
+		expect(mp3("jamendo")).toBe("mp3,mp32");
+		expect(mp3("wikimedia_audio")).toBe("mp3,mp32");
 	});
 
 	it("skips Freesound when its login-only originals cannot qualify", () => {
@@ -230,6 +236,30 @@ describe("searchAudio", () => {
 			p: 3,
 			o: 0,
 		});
+	});
+
+	it("starts no further reads once the call is cancelled", async () => {
+		const controller = new AbortController();
+		const long = () => makeAudio({ duration: 600_000 });
+		const { catalog, searches } = fakeCatalog((params) => {
+			// Cancelled while the first page was being read.
+			controller.abort();
+
+			return page(Array.from({ length: 20 }, long), {
+				page: Number(params.page),
+				pageCount: 12,
+				total: 240,
+			});
+		});
+
+		await expect(
+			searchAudio(catalog, {
+				query: "ambient",
+				filters: { maxSeconds: 60 },
+				signal: controller.signal,
+			}),
+		).rejects.toThrow();
+		expect(searches).toHaveLength(1);
 	});
 
 	it("continues from the exact row a cursor points at", async () => {

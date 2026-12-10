@@ -16,15 +16,23 @@ const TOKEN_URL = `${OPENVERSE_API_BASE}/auth_tokens/token/`;
 const USER_AGENT = "SoundShelf-MCP/1.0";
 
 /**
- * Upstream calls give up after this long, so a tool call never hangs.
+ * Upstream reads give up after this long, so a tool call never hangs.
  * Uncached Openverse searches often take 6–8 s, so this leaves headroom
- * while two calls still fit well inside common MCP client timeouts.
+ * while two reads still fit well inside common MCP client timeouts.
  */
 export const UPSTREAM_TIMEOUT_MS = 20_000;
 
 /**
- * After Openverse refuses our token, requests go out anonymously for this
- * long, so broken credentials cost at most one extra request per window.
+ * A token request gets its own, shorter limit, and the read's limit starts
+ * after it, so a slow token endpoint cannot use up the read's time.
+ */
+export const TOKEN_TIMEOUT_MS = 5_000;
+
+/**
+ * After any credentials failure (the token request fails, or Openverse
+ * refuses the token), requests go out anonymously for this long. Broken
+ * credentials therefore cost at most one token request per window, and a
+ * refused read is never retried.
  */
 export const CREDENTIALS_BACKOFF_MS = 10 * 60 * 1000;
 
@@ -41,6 +49,8 @@ export interface UpstreamOptions {
 	credentials?: OpenverseCredentials;
 	fetch?: typeof fetch;
 	now?: () => number;
+	/** Tests shorten the limits. */
+	timeouts?: { readMs?: number; tokenMs?: number };
 }
 
 /**
@@ -72,9 +82,16 @@ export function createOpenverseTransport(
 ): typeof fetch {
 	const upstream = options.fetch ?? fetch;
 	const now = options.now ?? Date.now;
+	const readMs = options.timeouts?.readMs ?? UPSTREAM_TIMEOUT_MS;
+	const tokenMs = options.timeouts?.tokenMs ?? TOKEN_TIMEOUT_MS;
 	let token: CachedToken | null = null;
 	let pendingToken: Promise<CachedToken | null> | null = null;
 	let anonymousUntil = 0;
+
+	function goAnonymous() {
+		token = null;
+		anonymousUntil = now() + CREDENTIALS_BACKOFF_MS;
+	}
 
 	async function requestToken(credentials: OpenverseCredentials) {
 		try {
@@ -89,7 +106,7 @@ export function createOpenverseTransport(
 					client_id: credentials.clientId,
 					client_secret: credentials.clientSecret,
 				}),
-				signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+				signal: AbortSignal.timeout(tokenMs),
 			});
 			if (!response.ok) return null;
 
@@ -114,12 +131,20 @@ export function createOpenverseTransport(
 		if (!credentials || now() < anonymousUntil) return null;
 		if (token && token.expiresAt > now()) return token.value;
 
-		pendingToken ??= requestToken(credentials).finally(() => {
-			pendingToken = null;
-		});
-		token = await pendingToken;
+		// One request at a time; everyone waiting shares its answer, and a
+		// failure sends the whole isolate anonymous for the back-off window.
+		pendingToken ??= requestToken(credentials)
+			.then((issued) => {
+				if (issued) token = issued;
+				else goAnonymous();
 
-		return token?.value ?? null;
+				return issued;
+			})
+			.finally(() => {
+				pendingToken = null;
+			});
+
+		return (await pendingToken)?.value ?? null;
 	}
 
 	async function send(url: string, signal: AbortSignal, bearer: string | null) {
@@ -135,11 +160,14 @@ export function createOpenverseTransport(
 	return async (input, init) => {
 		const url = new URL(input instanceof Request ? input.url : String(input));
 		const method = init?.method ?? "GET";
-		const signal = init?.signal
-			? AbortSignal.any([init.signal, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)])
-			: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+		const timeLimit = () =>
+			init?.signal
+				? AbortSignal.any([init.signal, AbortSignal.timeout(readMs)])
+				: AbortSignal.timeout(readMs);
 
-		if (method !== "GET") return upstream(input, { ...init, signal });
+		if (method !== "GET") {
+			return upstream(input, { ...init, signal: timeLimit() });
+		}
 
 		// The cache key carries no credentials: every caller sees the same data.
 		const key = new Request(url.toString());
@@ -147,13 +175,16 @@ export function createOpenverseTransport(
 		if (cached) return cached;
 
 		const bearer = await accessToken();
-		let response = await send(url.toString(), signal, bearer);
+		const response = await send(url.toString(), timeLimit(), bearer);
 
 		if (response.status === 401 && bearer) {
-			// A revoked token or bad credentials: go anonymous for a while.
-			token = null;
-			anonymousUntil = now() + CREDENTIALS_BACKOFF_MS;
-			response = await send(url.toString(), signal, null);
+			// Openverse refused the token. This read fails rather than retrying,
+			// so a tool call never makes more reads than its budget; the next
+			// ones go out anonymously.
+			goAnonymous();
+			console.error(
+				"[mcp] Openverse refused the API token; using anonymous access for now",
+			);
 		}
 
 		if (response.ok && options.cache) {

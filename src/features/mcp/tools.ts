@@ -117,8 +117,9 @@ function failure(text: string) {
 }
 
 /** Explains upstream and input failures in terms the agent can act on. */
-function explain(error: unknown, id?: string) {
+function explain(error: unknown, id?: string, signal?: AbortSignal) {
 	if (error instanceof SearchInputError) return failure(error.message);
+	if (signal?.aborted) return failure("The call was cancelled.");
 
 	if (isOpenverseError(error)) {
 		if (error.isRateLimited) {
@@ -128,6 +129,11 @@ function explain(error: unknown, id?: string) {
 
 			return failure(
 				`Openverse is rate-limiting this server. Try again in ${wait}; results you already have stay valid.`,
+			);
+		}
+		if (error.status === 401) {
+			return failure(
+				"Openverse refused this server's API credentials; it now searches anonymously. Try the call again.",
 			);
 		}
 		if (error.isNotFound && id) {
@@ -210,11 +216,12 @@ Matches come from titles and tags, not from listening. Offer the user 3–5 list
 			filters: toFilters(input),
 			limit: input.limit,
 			cursor: input.cursor,
+			signal: ctx.abortSignal,
 		});
 
 		return result(renderSearch(outcome, origin));
 	} catch (error) {
-		return explain(error);
+		return explain(error, undefined, ctx.abortSignal);
 	}
 });
 
