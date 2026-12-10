@@ -1,220 +1,80 @@
-Welcome to your new TanStack Start app!
+# Sound Shelf
 
-# Getting Started
+Browse and listen to millions of openly licensed songs, sound effects and recordings from [Openverse](https://openverse.org). The app is built with TanStack Start in SPA mode, TanStack Router, TanStack Query and TanStack Store.
 
-To run this application:
+## Getting started
 
 ```bash
 bun install
-bun --bun run dev
+bun run dev
 ```
 
-# Building For Production
+The app runs at http://localhost:3000.
 
-To build this application for production:
+| Script | What it does |
+| --- | --- |
+| `bun run dev` | Dev server with HMR and TanStack devtools |
+| `bun run build` | Production build; the SPA shell is written to `dist/client/index.html` |
+| `bun run test` | Unit tests (Vitest) |
+| `bun run typecheck` | TypeScript without emitting |
+| `bun run check` | Biome format and lint |
+| `bun run deploy` | Build and deploy `dist/client` as static assets to Cloudflare |
 
-```bash
-bun --bun run build
+## Features
+
+- **Discover**: a search-first home with quick picks, a daily featured shelf, "Jump back in" from your history and curated topics.
+- **Search**: URL-driven searches and filters (source, type, duration, usage rights), shareable and Back-button friendly, with explicit "Load 20 more" paging.
+- **Track pages**: an interactive waveform (click or use the arrow keys to seek), license details with one-click attribution, tags and related tracks.
+- **Persistent player**: a queue taken from the list you pressed play in, repeat off/all/one, keyboard shortcuts, Media Session (lock screen and hardware keys) and a compact mobile player with a Now Playing sheet.
+- **Library**: liked tracks and recently played, stored on this device.
+- **Loading states**: every page has a skeleton shaped like its content, so pages fill in without moving around.
+- Light and dark themes, plus accessible controls throughout.
+
+Keyboard shortcuts: <kbd>Space</kbd>/<kbd>K</kbd> play or pause, <kbd>←</kbd>/<kbd>→</kbd> seek 5 s, <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> previous or next, <kbd>M</kbd> mute, <kbd>/</kbd> focus search.
+
+## Architecture
+
+```
+src/
+  lib/                    Framework-free building blocks
+    openverse/            API client, types, search-param model, formatting, rate-limit cooldown
+    query-persistence.ts  Bounded localStorage persistence for the Query cache
+    store.ts              Small TanStack Store helpers
+  features/               Vertical slices; lower layers never import higher ones
+    player/               Audio engine (one HTMLAudioElement), stores, hooks, player UI
+    library/              Liked and history store (localStorage), like button
+    theme/                Theme store and the no-flash init script
+    audio/                Query keys and factories, cache policy, track UI (rows, cards, waveform, license)
+    search/               Search box and filters
+    discover/             Home content and shelves
+  components/             Shared UI: shadcn primitives (ui/), layout, feedback states, media
+  app/                    Composition: QueryClient creation, providers, bootstrap effects, route skeletons, devtools
+  routes/                 Thin route files: search validation, loaders, page composition
 ```
 
-## Styling
+Dependencies flow one way: `lib` → `player`/`library`/`theme` → `audio` → `search`/`discover` → `components/layout` → `routes`.
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+File names are kebab-case throughout, including the generated route tree (`src/route-tree.gen.ts`). Tests live in a `__test__` folder beside the code they cover, for example `lib/openverse/__test__/client.test.ts`; Vitest only collects tests from those folders. Shared test fixtures are in `src/test/`.
 
-### Removing Tailwind CSS
+### Data and caching
 
-If you prefer not to use Tailwind CSS:
+Openverse allows anonymous clients about **100 requests a minute and 1,000 a day** per IP, with at most 20 results per page and 240 per search. The app is designed around that budget:
 
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
+- **Query factories** in `features/audio/queries.ts` are the single source of keys and options for loaders and components: `['audio', 'search', params]` (infinite), `detail`, `related`, `waveform` and `sources`.
+- **Long freshness windows** (details 24 h, waveforms forever) and no refetch on window focus. A search on its first page goes stale after 6 h and revalidates with one request; once you have paged further it is served from cache, because revalidating an infinite query refetches every loaded page. Retries happen only for network errors and 5xx responses.
+- **Seeding**: search and related results are written into the detail cache, so opening a track from a list costs no request.
+- **Persistence**: the last 10 searches (first page only), the 100 most recent tracks and source stats are saved to localStorage for 24 h. The cache is restored synchronously before the router starts, so route loaders can use it.
+- **Rate limiting**: after a 429, new requests pause for a cooldown. A banner shows a countdown, and anything already loaded keeps working.
+- **No hover preloading**, and searches run on submit rather than on every keystroke.
 
-## Linting & Formatting
+### SPA mode and deployment
 
-This project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:
+`tanstackStart({ spa: { enabled: true } })` prerenders only the root shell at build time, writing it to `dist/client/index.html`. Route content renders in the browser. Browser-only state (library, volume, theme) hydrates after mount, and location-dependent header UI renders client-only so the shell never mismatches.
 
+The shell is prerendered at `/` but served for every URL, so it carries each page's skeleton. A tiny inline script tags `<html>` with the requested page and CSS shows only that skeleton, so a deep link paints the right placeholder before JavaScript loads. One shared pending component (`app/route-skeleton.tsx`) renders the same markup until hydration, which keeps React's hydration clean, and the route's own skeleton after.
 
-```bash
-bun --bun run lint
-bun --bun run format
-bun --bun run check
-```
+Deployment is static: `wrangler.jsonc` serves `dist/client` with `not_found_handling: "single-page-application"`, so deep links such as `/search?q=rain` or `/audio/<id>` get the shell. Any static host with an SPA fallback to `index.html` works.
 
+## Licensing of audio
 
-## Deploy to Cloudflare Workers
-
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
-
-1. Install Wrangler: `npm install -g wrangler`
-2. Authenticate: `wrangler login`
-3. Deploy: `npx wrangler deploy`
-
-For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
-
-KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
-
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
-```bash
-pnpm dlx shadcn@latest add button
-```
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-
-# Demo files
-
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
-
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
+Each track keeps its own Creative Commons or public-domain license. Track pages explain what the license allows and offer ready-made attribution text. Check the license before you reuse a track.
