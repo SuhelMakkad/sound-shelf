@@ -4,7 +4,8 @@
  * runs before first paint and tags <html> for that CSS (see styles.css):
  *
  * - `data-shell-route`: the page the static host served the shell for.
- *   Keep the patterns in step with the routes.
+ *   Keep the patterns in step with the routes; like the router, they ignore
+ *   case.
  * - `data-has-history`: this device has listening history, so the Discover
  *   skeleton includes the "Jump back in" shelf the page will show.
  */
@@ -23,9 +24,9 @@ export const SHELL_SCRIPT = `(function () {
 
 	var route =
 		path === "/" ? "discover" :
-		/^\\/search\\/?$/.test(path) ? "search" :
-		/^\\/audio\\/[^/]+\\/?$/.test(path) ? "track" :
-		/^\\/library\\/?$/.test(path) ? "library" :
+		/^\\/search\\/?$/i.test(path) ? "search" :
+		/^\\/audio\\/[^/]+\\/?$/i.test(path) ? "track" :
+		/^\\/library\\/?$/i.test(path) ? "library" :
 		"none";
 
 	root.setAttribute("data-shell-route", route);
