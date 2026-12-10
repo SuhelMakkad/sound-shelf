@@ -6,7 +6,7 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 import type { Audio } from "#/lib/openverse";
 
-const STORAGE_KEY = "sound-shelf:library";
+export const LIBRARY_STORAGE_KEY = "sound-shelf:library";
 const STORAGE_VERSION = 1;
 const MAX_HISTORY = 50;
 export const MAX_LIKED = 500;
@@ -74,7 +74,7 @@ function readStorage(): PersistedLibrary {
 	const empty = { liked: [], history: [] };
 
 	try {
-		const raw = window.localStorage.getItem(STORAGE_KEY);
+		const raw = window.localStorage.getItem(LIBRARY_STORAGE_KEY);
 		if (!raw) return empty;
 
 		const parsed = JSON.parse(raw) as Partial<StoredLibrary>;
@@ -96,7 +96,7 @@ function writeStorage({ liked, history }: LibraryState) {
 	const stored: StoredLibrary = { version: STORAGE_VERSION, liked, history };
 
 	try {
-		window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+		window.localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(stored));
 		return true;
 	} catch {
 		return false;
@@ -192,7 +192,7 @@ export const library = {
 		libraryStore.setState(() => ({ ...readStorage(), hydrated: true }));
 
 		function onStorage(event: StorageEvent) {
-			if (event.key !== STORAGE_KEY) return;
+			if (event.key !== LIBRARY_STORAGE_KEY) return;
 
 			libraryStore.setState(() => ({ ...readStorage(), hydrated: true }));
 		}

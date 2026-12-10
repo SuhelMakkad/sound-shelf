@@ -1,5 +1,6 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
+import { syncHistoryMarker } from "#/app/shell-markers";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { audioCachePersistence } from "#/features/audio/cache-policy";
 import { audioQueries } from "#/features/audio/queries";
@@ -23,6 +24,7 @@ function useAppBootstrap(queryClient: QueryClient) {
 	);
 
 	useEffect(() => library.hydrate(), []);
+	useEffect(() => syncHistoryMarker(), []);
 
 	useEffect(() => {
 		player.hydrate();

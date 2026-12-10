@@ -148,6 +148,12 @@ const FEATURED_SHELVES: FeaturedShelf[] = [
 	},
 ];
 
+/** Built from local history, so its skeleton can show the real heading. */
+export const RECENTLY_PLAYED_SHELF = {
+	title: "Jump back in",
+	description: "Recently played on this device",
+};
+
 /**
  * One featured shelf per day: the home page stays fresh while costing a
  * single (cached and persisted) request.

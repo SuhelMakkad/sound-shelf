@@ -6,7 +6,10 @@ import { DiscoverSkeleton } from "#/features/discover/components/discover-skelet
 import { LibraryPageSkeleton } from "#/features/library/components/library-skeleton";
 import { SearchPageSkeleton } from "#/features/search/components/search-skeleton";
 
-/** Each page's loading skeleton, by route id and by shell route name. */
+/**
+ * Each page's loading skeleton, by route id and by the shell route name that
+ * `SHELL_SCRIPT` (shell-markers.ts) gives it.
+ */
 const SKELETONS: Record<string, { shell: string; Page: ComponentType }> = {
 	"/": { shell: "discover", Page: DiscoverSkeleton },
 	"/search": { shell: "search", Page: SearchPageSkeleton },
@@ -15,18 +18,11 @@ const SKELETONS: Record<string, { shell: string; Page: ComponentType }> = {
 };
 
 /**
- * Tags <html> with the page the static host served the shell for, before
- * first paint, using the shell names above. Keep the patterns in step with
- * the routes.
- */
-export const SHELL_ROUTE_SCRIPT = `(function(){var p=location.pathname,r=p==="/"?"discover":/^\\/search\\/?$/.test(p)?"search":/^\\/audio\\/[^/]+\\/?$/.test(p)?"track":/^\\/library\\/?$/.test(p)?"library":"none";document.documentElement.setAttribute("data-shell-route",r);})();`;
-
-/**
  * The router's pending UI for every route.
  *
  * The SPA shell is prerendered once, at "/", and served for every URL, so
  * until hydration this renders identical markup everywhere: every page's
- * skeleton, with CSS showing the one `SHELL_ROUTE_SCRIPT` picked. A deep
+ * skeleton, with CSS showing the one `SHELL_SCRIPT` picked. A deep
  * link therefore paints its own skeleton before JavaScript runs, and React
  * hydrates without a mismatch. Afterwards it renders only the skeleton of
  * the route that is loading.

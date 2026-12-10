@@ -6,7 +6,7 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense } from "react";
-import { SHELL_ROUTE_SCRIPT } from "#/app/route-skeleton";
+import { SHELL_SCRIPT } from "#/app/shell-markers";
 import { AppFooter } from "#/components/layout/app-footer";
 import { AppHeader } from "#/components/layout/app-header";
 import { RateLimitBanner } from "#/components/layout/rate-limit-banner";
@@ -69,7 +69,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap */}
 				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static shell bootstrap */}
-				<script dangerouslySetInnerHTML={{ __html: SHELL_ROUTE_SCRIPT }} />
+				<script dangerouslySetInnerHTML={{ __html: SHELL_SCRIPT }} />
 				<HeadContent />
 			</head>
 			<body>

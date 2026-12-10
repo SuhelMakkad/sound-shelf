@@ -4,6 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Shelf } from "#/features/audio/components/shelf";
 import { libraryStore, useLibrary } from "#/features/library/store";
 import type { Audio } from "#/lib/openverse";
+import { RECENTLY_PLAYED_SHELF } from "../content";
 
 const MAX_TRACKS = 12;
 
@@ -32,8 +33,8 @@ export function RecentlyPlayedShelf() {
 
 	return (
 		<Shelf
-			title="Jump back in"
-			description="Recently played on this device"
+			title={RECENTLY_PLAYED_SHELF.title}
+			description={RECENTLY_PLAYED_SHELF.description}
 			tracks={frozen}
 			context="Recently played"
 			actions={

@@ -127,6 +127,15 @@
     display: block;
   }
 
+  /* Discover's "Jump back in" placeholder, on devices with history. */
+  [data-history-skeleton] {
+    display: none;
+  }
+
+  :root[data-has-history] [data-history-skeleton] {
+    display: block;
+  }
+
   /* Hidden for a moment, then fades in: avoids flashing on fast loads. */
   .delayed-reveal {
     animation: delayed-reveal 200ms ease-out 400ms both;
