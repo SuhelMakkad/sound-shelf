@@ -3,21 +3,13 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip";
-import { type Audio, formatLicense, isPublicDomain } from "#/lib/openverse";
+import {
+	type Audio,
+	describeLicense,
+	formatLicense,
+	isPublicDomain,
+} from "#/lib/openverse";
 import { cn } from "#/lib/utils";
-
-export function describeLicense(track: Pick<Audio, "license">) {
-	const code = track.license.toLowerCase();
-	if (isPublicDomain(track))
-		return "Public domain: free to use for any purpose, no attribution required.";
-
-	const parts = ["Free to use with attribution"];
-	if (code.includes("nc")) parts.push("non-commercial only");
-	if (code.includes("nd")) parts.push("no modifications");
-	if (code.includes("sa")) parts.push("share adaptations alike");
-
-	return `${parts.join(", ")}.`;
-}
 
 export function LicenseBadge({
 	track,

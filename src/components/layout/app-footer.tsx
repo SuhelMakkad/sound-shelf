@@ -1,3 +1,5 @@
+import { ShellLink } from "./app-header";
+
 export function AppFooter() {
 	return (
 		<footer className="page border-t pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm text-muted-foreground">
@@ -12,7 +14,14 @@ export function AppFooter() {
 					>
 						Openverse
 					</a>
-					. Each track keeps its own license: check it before you reuse.
+					. Each track keeps its own license: check it before you reuse.{" "}
+					<ShellLink
+						to="/ai"
+						activeProps={{}}
+						className="font-semibold text-foreground underline-offset-2 hover:underline"
+					>
+						Use it with AI
+					</ShellLink>
 				</p>
 				<p className="hidden items-center gap-3 md:flex">
 					<span>

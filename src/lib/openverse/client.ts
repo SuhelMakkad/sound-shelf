@@ -15,6 +15,11 @@ type QueryValue = string | number | boolean | null | undefined;
 export interface RequestOptions {
 	params?: Record<string, QueryValue>;
 	signal?: AbortSignal;
+	/**
+	 * Transport override. The browser uses the global `fetch`; the MCP
+	 * server passes one that adds edge caching and credentials.
+	 */
+	fetch?: typeof fetch;
 }
 
 export class OpenverseError extends Error {
@@ -91,7 +96,7 @@ function describeDetail(detail: unknown): string | null {
 
 export async function openverseFetch<T>(
 	path: string,
-	{ params, signal }: RequestOptions = {},
+	{ params, signal, fetch: transport = fetch }: RequestOptions = {},
 ): Promise<T> {
 	const remaining = getRateLimitRemaining();
 	if (remaining > 0) {
@@ -103,7 +108,7 @@ export async function openverseFetch<T>(
 	let response: Response;
 
 	try {
-		response = await fetch(buildUrl(path, params), {
+		response = await transport(buildUrl(path, params), {
 			headers: { Accept: "application/json" },
 			signal,
 		});

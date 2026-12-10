@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	allowsCommercialUse,
 	displaySource,
 	formatDurationMs,
 	formatLicense,
@@ -43,8 +42,6 @@ describe("licenses", () => {
 	it("classifies usage", () => {
 		expect(isPublicDomain({ license: "cc0" })).toBe(true);
 		expect(isPublicDomain({ license: "by" })).toBe(false);
-		expect(allowsCommercialUse({ license: "by-nc" })).toBe(false);
-		expect(allowsCommercialUse({ license: "by-sa" })).toBe(true);
 	});
 });
 

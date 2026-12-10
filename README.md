@@ -1,6 +1,6 @@
 # Sound Shelf
 
-Browse and listen to millions of openly licensed songs, sound effects and recordings from [Openverse](https://openverse.org). The app is built with TanStack Start in SPA mode, TanStack Router, TanStack Query and TanStack Store.
+Browse and listen to millions of openly licensed songs, sound effects and recordings from [Openverse](https://openverse.org). The app is built with TanStack Start in SPA mode, TanStack Router, TanStack Query and TanStack Store. AI agents can search the same catalogue through a built-in [MCP server](#ai-agents-mcp) at `/mcp`.
 
 ## Getting started
 
@@ -18,7 +18,8 @@ The app runs at http://localhost:3000.
 | `bun run test` | Unit tests (Vitest) |
 | `bun run typecheck` | TypeScript without emitting |
 | `bun run check` | Biome format and lint |
-| `bun run deploy` | Build and deploy `dist/client` as static assets to Cloudflare |
+| `bun run deploy` | Build, then deploy the Worker and static assets to Cloudflare |
+| `bun run smoke:mcp [url] [query]` | Call a running MCP endpoint with the official MCP client (defaults to `http://localhost:3000/mcp`) |
 
 ## Features
 
@@ -27,6 +28,7 @@ The app runs at http://localhost:3000.
 - **Track pages**: an interactive waveform (click or use the arrow keys to seek), license details with one-click attribution, tags and related tracks.
 - **Persistent player**: a queue taken from the list you pressed play in, repeat off/all/one, keyboard shortcuts, Media Session (lock screen and hardware keys) and a compact mobile player with a Now Playing sheet.
 - **Library**: liked tracks and recently played, stored on this device.
+- **Use with AI**: an MCP server lets Claude, ChatGPT, Codex, Cursor, VS Code and other agents find audio by need, with license filters and ready-made attribution. The `/ai` page shows how to connect each client.
 - **Loading states**: every page has a skeleton shaped like its content, so pages fill in without moving around.
 - Light and dark themes, plus accessible controls throughout.
 
@@ -47,12 +49,13 @@ src/
     audio/                Query keys and factories, cache policy, track UI (rows, cards, waveform, license)
     search/               Search box and filters
     discover/             Home content and shelves
+    mcp/                  MCP server for AI agents: tools, search, Openverse transport and cache, the /ai page's content
   components/             Shared UI: shadcn primitives (ui/), layout, feedback states, media
   app/                    Composition: QueryClient creation, providers, bootstrap effects, route skeletons, devtools
-  routes/                 Thin route files: search validation, loaders, page composition
+  routes/                 Thin route files: search validation, loaders, page composition; server routes /mcp and /llms.txt
 ```
 
-Dependencies flow one way: `lib` → `player`/`library`/`theme` → `audio` → `search`/`discover` → `components/layout` → `routes`.
+Dependencies flow one way: `lib` → `player`/`library`/`theme` → `audio` → `search`/`discover` → `components/layout` → `routes`. `features/mcp` depends only on `lib` (and the UI kit for the `/ai` page); its server code never reaches the browser bundle.
 
 File names are kebab-case throughout, including the generated route tree (`src/route-tree.gen.ts`). Tests live in a `__test__` folder beside the code they cover, for example `lib/openverse/__test__/client.test.ts`; Vitest only collects tests from those folders. Shared test fixtures are in `src/test/`.
 
@@ -73,7 +76,45 @@ Openverse allows anonymous clients about **100 requests a minute and 1,000 a day
 
 The shell is prerendered at `/` but served for every URL and every visitor, so it carries each page's skeleton and nothing that depends on the date or on storage. A tiny inline script (`app/shell-markers.ts`) tags `<html>` with the requested page, and with whether this device has listening history, before first paint; CSS then shows only the matching skeleton, including Discover's "Jump back in" shelf for returning listeners. A deep link therefore paints the right placeholder before JavaScript loads. One shared pending component (`app/route-skeleton.tsx`) renders the same markup until hydration, which keeps React's hydration clean, and the route's own skeleton after.
 
-Deployment is static: `wrangler.jsonc` serves `dist/client` with `not_found_handling: "single-page-application"`, so deep links such as `/search?q=rain` or `/audio/<id>` get the shell. Any static host with an SPA fallback to `index.html` works.
+The app deploys as one Cloudflare Worker with static assets. `@cloudflare/vite-plugin` builds the client into `dist/client` and TanStack Start's server entry into `dist/server`, and runs that server in workerd during `bun run dev`. `wrangler.jsonc` sets `run_worker_first: ["/mcp", "/llms.txt"]`, so only those two paths run code; every other request is a static asset, and `not_found_handling: "single-page-application"` gives deep links such as `/search?q=rain` or `/audio/<id>` the shell. The site itself still works on any static host with an SPA fallback to `index.html`; only the MCP endpoint needs the Worker.
+
+```bash
+bunx wrangler login
+bun run deploy
+```
+
+Optional settings, none needed to run:
+
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` | Secrets (`bunx wrangler secret put <NAME>`) | An [Openverse API client](https://api.openverse.org/v1/#tag/auth/operation/register) for higher rate limits than anonymous access. If the token request fails, the Worker falls back to anonymous requests. |
+| `MCP_ALLOWED_ORIGINS` | Variable | Extra browser origins allowed to call `/mcp`, comma-separated, or `*`. Same-origin, localhost and non-browser clients are always allowed. |
+
+## AI agents (MCP)
+
+`/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server built with [`@tanstack/ai-mcp`](https://tanstack.com/ai/latest/docs/mcp/server). It speaks Streamable HTTP, statelessly, for MCP 2025 and 2026 clients, and needs no sign-in. Opening `/mcp` in a browser redirects to `/ai`, which has setup steps for each client; `/llms.txt` describes the server for agents that read it. For example, in Claude Code:
+
+```bash
+claude mcp add --transport http sound-shelf https://<your-domain>/mcp
+```
+
+It offers three read-only tools:
+
+| Tool | What it does |
+| --- | --- |
+| `search_audio` | Finds audio by 1–4 keywords, with filters for source (Freesound effects, Jamendo music, Wikimedia recordings), usage rights (commercial use, modification, no attribution), length, file type and direct download. Results are short rows with a listen link, length, license summary and the file to use. |
+| `get_audio` | One track in full: ready-to-paste attribution, every file and whether it needs a login, tags and source pages. |
+| `get_related_audio` | Tracks similar to one the user liked, with the same filters. |
+
+The design follows how agents actually search, checked against the live API:
+
+- **Keywords, not sentences.** Openverse requires every word to match, so a sentence such as "calm piano music for a meditation app" returns nothing. The tool asks for 1–4 keywords plus an optional `fallback_query`; if the main query finds nothing the fallback runs once, and the answer says so. No-match answers suggest shorter queries.
+- **Requirements are filters, checked twice.** Usage rights, length, file type and direct-download needs map onto Openverse parameters where it has them, and every result is checked again locally against an explicit license matrix (Sampling+ licenses, for instance, allow neither commercial use nor modification), so an agent never offers a track the user may not use.
+- **Honest files.** Freesound streams an MP3 preview; its WAV or FLAC originals need a Freesound login. Results say which file is a preview, which needs a login, and which downloads directly.
+- **A small, fixed cost per call.** One search makes at most two Openverse requests and returns a cursor for more, which resumes exactly where it stopped. Responses are cached at the edge (`caches.default`) and in the isolate's memory, details found in a search are reused by `get_audio`, and a 429 from Openverse pauses requests instead of retrying.
+- **Read-only and bounded.** Tools are annotated read-only, provider strings are clipped, and browser calls from unlisted origins are refused.
+
+Check a deployment end to end with `bun run smoke:mcp https://<your-domain>/mcp`.
 
 ## Licensing of audio
 

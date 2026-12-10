@@ -4,20 +4,10 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import {
 	type Audio,
-	displayCreator,
-	displayTitle,
+	attributionText,
+	describeLicense,
 	formatLicense,
 } from "#/lib/openverse";
-import { describeLicense } from "./license-badge";
-
-export function attributionText(track: Audio) {
-	if (track.attribution) return track.attribution;
-
-	const license = formatLicense(track);
-	const url = track.license_url ? ` (${track.license_url})` : "";
-
-	return `"${displayTitle(track)}" by ${displayCreator(track)} is licensed under ${license}${url}.`;
-}
 
 export function CopyAttributionButton({
 	track,

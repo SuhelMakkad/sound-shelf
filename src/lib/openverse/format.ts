@@ -65,10 +65,6 @@ export function isPublicDomain(audio: Pick<Audio, "license">) {
 	return code === "cc0" || code === "pdm";
 }
 
-export function allowsCommercialUse(audio: Pick<Audio, "license">) {
-	return !audio.license.toLowerCase().includes("nc");
-}
-
 export function uniqueTagNames(audio: Pick<Audio, "tags">, limit = 12) {
 	const seen = new Set<string>();
 	const names: string[] = [];
