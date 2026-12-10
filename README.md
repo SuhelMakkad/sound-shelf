@@ -71,7 +71,7 @@ Openverse allows anonymous clients about **100 requests a minute and 1,000 a day
 
 `tanstackStart({ spa: { enabled: true } })` prerenders only the root shell at build time, writing it to `dist/client/index.html`. Route content renders in the browser. Browser-only state (library, volume, theme) hydrates after mount, and location-dependent header UI renders client-only so the shell never mismatches.
 
-The shell is prerendered at `/` but served for every URL, so it carries each page's skeleton. A tiny inline script tags `<html>` with the requested page and CSS shows only that skeleton, so a deep link paints the right placeholder before JavaScript loads. One shared pending component (`app/route-skeleton.tsx`) renders the same markup until hydration, which keeps React's hydration clean, and the route's own skeleton after.
+The shell is prerendered at `/` but served for every URL and every visitor, so it carries each page's skeleton and nothing that depends on the date or on storage. A tiny inline script (`app/shell-markers.ts`) tags `<html>` with the requested page, and with whether this device has listening history, before first paint; CSS then shows only the matching skeleton, including Discover's "Jump back in" shelf for returning listeners. A deep link therefore paints the right placeholder before JavaScript loads. One shared pending component (`app/route-skeleton.tsx`) renders the same markup until hydration, which keeps React's hydration clean, and the route's own skeleton after.
 
 Deployment is static: `wrangler.jsonc` serves `dist/client` with `not_found_handling: "single-page-application"`, so deep links such as `/search?q=rain` or `/audio/<id>` get the shell. Any static host with an SPA fallback to `index.html` works.
 
