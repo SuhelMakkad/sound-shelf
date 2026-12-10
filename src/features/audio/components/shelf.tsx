@@ -102,16 +102,34 @@ export function ShelfHeader({
 	);
 }
 
+/** Placeholder lines sized like a shelf's title and description. */
+function ShelfHeaderSkeleton() {
+	return (
+		<div className="mb-4">
+			<SkeletonText className="h-8 w-48" />
+			<SkeletonText className="mt-1 w-64 max-w-full" />
+		</div>
+	);
+}
+
+/**
+ * A loading shelf. Without a title it shows placeholder lines instead, for
+ * markup that must not depend on data (the prerendered shell).
+ */
 export function ShelfSkeleton({
 	title,
 	description,
 }: {
-	title: string;
+	title?: string;
 	description?: string;
 }) {
 	return (
-		<section aria-label={title} aria-busy>
-			<ShelfHeader title={title} description={description} />
+		<section aria-label={title ?? "Loading shelf"} aria-busy>
+			{title ? (
+				<ShelfHeader title={title} description={description} />
+			) : (
+				<ShelfHeaderSkeleton />
+			)}
 			<div className="-mx-4 flex gap-4 overflow-hidden px-4 pt-1 pb-3">
 				{Array.from({ length: 6 }, (_, index) => (
 					// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders

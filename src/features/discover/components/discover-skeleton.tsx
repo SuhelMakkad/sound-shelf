@@ -1,7 +1,7 @@
 import { SkeletonText } from "#/components/feedback/skeleton-text";
 import { Skeleton } from "#/components/ui/skeleton";
 import { ShelfSkeleton } from "#/features/audio/components/shelf";
-import { featuredShelfFor, QUICK_SEARCHES, TOPICS } from "../content";
+import { QUICK_SEARCHES, TOPICS } from "../content";
 
 /** Topic cards: icon tile, name and one line of description. */
 export function TopicGridSkeleton() {
@@ -26,10 +26,12 @@ export function TopicGridSkeleton() {
 	);
 }
 
-/** The Discover page, for when the route itself is still loading. */
+/**
+ * The Discover page, for when the route itself is still loading. It is part
+ * of the prerendered shell, so nothing here may depend on the date: the
+ * featured shelf's daily title is a placeholder.
+ */
 export function DiscoverSkeleton() {
-	const shelf = featuredShelfFor();
-
 	return (
 		<div className="ambient-glow">
 			<output
@@ -57,7 +59,7 @@ export function DiscoverSkeleton() {
 					</div>
 				</div>
 
-				<ShelfSkeleton title={shelf.title} description={shelf.description} />
+				<ShelfSkeleton />
 
 				<div>
 					<SkeletonText className="mb-1 h-8 w-32" />
