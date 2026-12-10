@@ -177,6 +177,20 @@ describe("player engine", () => {
 		expect(audio().currentTime).toBe(20);
 	});
 
+	it("keeps the latest absolute seek while the duration is unknown", async () => {
+		const { player } = await loadEngine();
+
+		player.playQueue([makeTrack({ duration: null })], 0, {
+			startAtFraction: 0.8,
+		});
+		player.seek(10);
+
+		audio().duration = 100;
+		audio().emit("loadedmetadata");
+
+		expect(audio().currentTime).toBe(10);
+	});
+
 	it("never sends a sensitive track's thumbnail to the lock screen", async () => {
 		const { player } = await loadEngine();
 		const thumbnail = "https://example.org/cover.jpg";

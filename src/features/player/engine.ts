@@ -527,11 +527,15 @@ export const player = {
 		if (!element || playerStore.get().index < 0) return;
 
 		const duration = readDuration(element);
-		if (!duration) return;
 
 		// The latest seek wins over a start position still waiting for metadata.
 		pendingSeekFraction = null;
-		element.currentTime = clamp(seconds, 0, duration);
+
+		// Without a duration yet, the element keeps the time as its start
+		// position (the media spec's default playback start position).
+		element.currentTime = duration
+			? clamp(seconds, 0, duration)
+			: Math.max(0, seconds);
 		syncProgress();
 	},
 
