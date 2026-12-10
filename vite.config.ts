@@ -10,6 +10,7 @@ export default defineConfig({
 		devtools(),
 		tailwindcss(),
 		tanstackStart({
+			router: { generatedRouteTree: "route-tree.gen.ts" },
 			spa: {
 				enabled: true,
 				// Static hosts (Cloudflare's SPA fallback included) serve index.html
