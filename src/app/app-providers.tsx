@@ -1,6 +1,7 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { type ReactNode, useEffect } from "react";
+import { useAppScrollKeys } from "#/app/app-scroll";
 import { syncHistoryMarker } from "#/app/shell-markers";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { audioCachePersistence } from "#/features/audio/cache-policy";
@@ -19,6 +20,9 @@ import { persistQueryCache } from "#/lib/query-persistence";
 function useAppBootstrap(queryClient: QueryClient) {
 	useThemeHydration();
 	usePlayerHotkeys();
+	// After the player's hotkeys: both listen on the window, and Space should
+	// scroll the page only when it hasn't toggled playback.
+	useAppScrollKeys();
 
 	useEffect(
 		() => persistQueryCache(queryClient, audioCachePersistence),

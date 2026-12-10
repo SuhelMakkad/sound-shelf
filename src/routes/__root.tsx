@@ -6,11 +6,13 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense } from "react";
+import { APP_SCROLL_ID } from "#/app/app-scroll";
 import { PageTransition } from "#/app/page-transition";
 import { SHELL_SCRIPT } from "#/app/shell-markers";
 import { AppFooter } from "#/components/layout/app-footer";
 import { AppHeader } from "#/components/layout/app-header";
 import { RateLimitBanner } from "#/components/layout/rate-limit-banner";
+import { ScrollArea } from "#/components/ui/scroll-area";
 import { Toaster } from "#/components/ui/sonner";
 import { PlayerBar } from "#/features/player/components/player-bar";
 import { THEME_INIT_SCRIPT } from "#/features/theme/theme";
@@ -83,9 +85,8 @@ function RootDocument({ children }: { children: ReactNode }) {
 
 function RootLayout() {
 	return (
-		// A column at least one screen tall: the footer sits at the bottom even
-		// when a page is short, and the player bar's spacer keeps it visible.
-		<div className="flex min-h-dvh flex-col">
+		<>
+			{/* Before the scroll area, so it stays the first tab stop. */}
 			<a
 				href="#main"
 				className="sr-only z-50 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -93,22 +94,39 @@ function RootLayout() {
 				Skip to content
 			</a>
 
-			<AppHeader />
-			<RateLimitBanner />
+			{/* The page scrolls here rather than in the window, so its scrollbar
+			    matches the theme. The header sticks to its top and the player
+			    bar docks over its bottom (see .app-scroll in styles.css). */}
+			<ScrollArea
+				className="app-scroll h-dvh"
+				viewportProps={{
+					id: APP_SCROLL_ID,
+					"data-scroll-restoration-id": APP_SCROLL_ID,
+				}}
+			>
+				{/* A column at least one screen tall: the footer sits at the bottom
+				    even when a page is short, and the player bar's spacer keeps it
+				    visible. */}
+				<div className="flex min-h-dvh flex-col">
+					<AppHeader />
+					<RateLimitBanner />
 
-			<main id="main" className="flex-1 pb-12">
-				<PageTransition>
-					<Outlet />
-				</PageTransition>
-			</main>
+					<main id="main" className="flex-1 pb-12">
+						<PageTransition>
+							<Outlet />
+						</PageTransition>
+					</main>
 
-			<AppFooter />
-			<PlayerBar />
+					<AppFooter />
+					<PlayerBar />
+				</div>
+			</ScrollArea>
+
 			<Toaster position="top-center" />
 
 			<Suspense>
 				<Devtools />
 			</Suspense>
-		</div>
+		</>
 	);
 }

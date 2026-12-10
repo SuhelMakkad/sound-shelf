@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { SkeletonText } from "#/components/feedback/skeleton-text";
 import { Button } from "#/components/ui/button";
+import { ScrollArea } from "#/components/ui/scroll-area";
 import { Skeleton } from "#/components/ui/skeleton";
 import type { Audio } from "#/lib/openverse";
 import { TrackCard } from "./track-card";
@@ -64,20 +65,28 @@ export function Shelf({
 				</div>
 			</ShelfHeader>
 
-			<div
-				ref={scroller}
-				className="scroll-row -mx-4 flex gap-4 overflow-x-auto px-4 pt-1 pb-3"
+			{/* Bleeds into the page margin so cards scroll out to the edge. */}
+			<ScrollArea
+				orientation="horizontal"
+				className="-mx-4"
+				viewportProps={{
+					ref: scroller,
+					className: "snap-x snap-mandatory overscroll-x-contain",
+				}}
 			>
-				{tracks.map((track, index) => (
-					<TrackCard
-						key={track.id}
-						track={track}
-						index={index}
-						queue={tracks}
-						context={context}
-					/>
-				))}
-			</div>
+				{/* The bottom padding leaves room for the scrollbar. */}
+				<div className="flex w-max gap-4 px-4 pt-1 pb-3 *:snap-start">
+					{tracks.map((track, index) => (
+						<TrackCard
+							key={track.id}
+							track={track}
+							index={index}
+							queue={tracks}
+							context={context}
+						/>
+					))}
+				</div>
+			</ScrollArea>
 		</section>
 	);
 }

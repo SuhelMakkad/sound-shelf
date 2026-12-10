@@ -47,6 +47,7 @@ export function PlayerBar() {
 			    line and safe area included), so the footer is never under it. */}
 			<div
 				aria-hidden="true"
+				data-player-spacer
 				className="shrink-0 border-t border-transparent pb-[env(safe-area-inset-bottom)]"
 			>
 				<div className="h-0.5 md:hidden" />

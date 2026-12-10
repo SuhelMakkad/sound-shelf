@@ -4,6 +4,7 @@ import * as m from "motion/react-m";
 import type { RefObject } from "react";
 import { Artwork } from "#/components/media/artwork";
 import { ArtworkSwap, TextSwap } from "#/components/motion/swap";
+import { ScrollArea } from "#/components/ui/scroll-area";
 import {
 	Sheet,
 	SheetContent,
@@ -117,7 +118,7 @@ export function NowPlayingSheet({
 		<Sheet open={open} onOpenChange={onOpenChange}>
 			<SheetContent
 				side="right"
-				className="w-full gap-0 overflow-y-auto sm:max-w-md"
+				className="w-full gap-0 sm:max-w-md"
 				onCloseAutoFocus={(event) => {
 					const target = returnFocusTo?.current;
 					if (!target?.isConnected) return;
@@ -126,84 +127,87 @@ export function NowPlayingSheet({
 					target.focus();
 				}}
 			>
-				<SheetHeader className="pb-2">
-					<SheetTitle>Now playing</SheetTitle>
-					<SheetDescription>
-						{context ? `Playing from ${context}` : "Playing a single track"}
-					</SheetDescription>
-				</SheetHeader>
+				{/* The close button stays put while the rest scrolls. */}
+				<ScrollArea className="flex-1">
+					<SheetHeader className="pb-2">
+						<SheetTitle>Now playing</SheetTitle>
+						<SheetDescription>
+							{context ? `Playing from ${context}` : "Playing a single track"}
+						</SheetDescription>
+					</SheetHeader>
 
-				<div className="flex flex-col gap-5 px-4 pb-4">
-					{/* Settles back a little while paused, like a record lifting off. */}
-					<m.div
-						className="mx-auto w-full max-w-72"
-						initial={false}
-						animate={{ scale: isPaused ? 0.92 : 1 }}
-						transition={spring.artwork}
-					>
-						<ArtworkSwap
-							id={track.id}
-							className="w-full overflow-hidden rounded-2xl shadow-lg"
+					<div className="flex flex-col gap-5 px-4 pb-4">
+						{/* Settles back a little while paused, like a record lifting off. */}
+						<m.div
+							className="mx-auto w-full max-w-72"
+							initial={false}
+							animate={{ scale: isPaused ? 0.92 : 1 }}
+							transition={spring.artwork}
 						>
-							<Artwork
-								track={track}
-								className="w-full"
-								iconClassName="size-1/3"
-							/>
-						</ArtworkSwap>
-					</m.div>
-
-					<div className="flex items-start gap-3">
-						<div className="min-w-0 flex-1">
-							<Link
-								to="/audio/$id"
-								params={{ id: track.id }}
-								onClick={close}
-								className="block font-display text-xl font-semibold underline-offset-2 hover:underline"
+							<ArtworkSwap
+								id={track.id}
+								className="w-full overflow-hidden rounded-2xl shadow-lg"
 							>
-								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
-							</Link>
-							<p className="text-sm text-muted-foreground">
-								<TextSwap id={track.id}>
-									{displayCreator(track)} · {displaySource(track.source)}
-								</TextSwap>
-							</p>
+								<Artwork
+									track={track}
+									className="w-full"
+									iconClassName="size-1/3"
+								/>
+							</ArtworkSwap>
+						</m.div>
+
+						<div className="flex items-start gap-3">
+							<div className="min-w-0 flex-1">
+								<Link
+									to="/audio/$id"
+									params={{ id: track.id }}
+									onClick={close}
+									className="block font-display text-xl font-semibold underline-offset-2 hover:underline"
+								>
+									<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
+								</Link>
+								<p className="text-sm text-muted-foreground">
+									<TextSwap id={track.id}>
+										{displayCreator(track)} · {displaySource(track.source)}
+									</TextSwap>
+								</p>
+							</div>
+							<LikeButton track={track} size="icon" />
 						</div>
-						<LikeButton track={track} size="icon" />
+
+						{error && (
+							<p
+								className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+								role="alert"
+							>
+								{error}{" "}
+								{track.foreign_landing_url && (
+									<a
+										href={track.foreign_landing_url}
+										target="_blank"
+										rel="noreferrer"
+										className="inline-flex items-center gap-1 font-semibold underline"
+									>
+										Open at source <ExternalLink className="size-3" />
+									</a>
+								)}
+							</p>
+						)}
+
+						<SeekBar />
+						<TransportControls />
+						<VolumeControl className="justify-center" />
 					</div>
 
-					{error && (
-						<p
-							className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
-							role="alert"
-						>
-							{error}{" "}
-							{track.foreign_landing_url && (
-								<a
-									href={track.foreign_landing_url}
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-1 font-semibold underline"
-								>
-									Open at source <ExternalLink className="size-3" />
-								</a>
-							)}
-						</p>
+					{queueLength > 1 && (
+						<section className="border-t px-4 pt-4 pb-6" aria-label="Queue">
+							<h3 className="mb-2 text-sm font-semibold">
+								Queue · {queueLength} tracks
+							</h3>
+							<QueueList onNavigate={close} />
+						</section>
 					)}
-
-					<SeekBar />
-					<TransportControls />
-					<VolumeControl className="justify-center" />
-				</div>
-
-				{queueLength > 1 && (
-					<section className="border-t px-4 pt-4 pb-6" aria-label="Queue">
-						<h3 className="mb-2 text-sm font-semibold">
-							Queue · {queueLength} tracks
-						</h3>
-						<QueueList onNavigate={close} />
-					</section>
-				)}
+				</ScrollArea>
 			</SheetContent>
 		</Sheet>
 	);

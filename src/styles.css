@@ -96,8 +96,10 @@
     @apply border-border outline-ring/50;
   }
 
-  html {
-    scrollbar-gutter: stable;
+  /* The page scrolls inside the app's scroll area, never the window. */
+  html,
+  body {
+    overflow: hidden;
   }
 
   body {
@@ -151,18 +153,17 @@
       radial-gradient(700px 380px at 95% -20%, color-mix(in oklab, var(--glow) 70%, transparent), transparent 60%);
   }
 
-  .scroll-row {
-    scrollbar-width: none;
-    scroll-snap-type: x mandatory;
-    overscroll-behavior-x: contain;
+  /*
+   * The page's scrollbar runs between the sticky header and the docked
+   * player bar instead of under them. Both sit above the bar, so these
+   * offsets can skip their borders and the phone progress line.
+   */
+  .app-scroll > [data-slot='scroll-area-scrollbar'] {
+    margin-top: 4rem;
   }
 
-  .scroll-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .scroll-row > * {
-    scroll-snap-align: start;
+  .app-scroll:has([data-player-spacer]) > [data-slot='scroll-area-scrollbar'] {
+    margin-bottom: calc(var(--player-height) + env(safe-area-inset-bottom));
   }
 }
 

@@ -1,5 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 import { AppProviders } from "#/app/app-providers";
+import { APP_SCROLL_SELECTOR } from "#/app/app-scroll";
 import { createAppQueryClient } from "#/app/query-client";
 import { RouteSkeleton } from "#/app/route-skeleton";
 import { NotFound } from "#/components/feedback/not-found";
@@ -13,6 +14,9 @@ export function getRouter() {
 		routeTree,
 		context: { queryClient },
 		scrollRestoration: true,
+		// The page scrolls inside the app's scroll area: send it back to the
+		// top on navigation, as the window would be.
+		scrollToTopSelectors: [APP_SCROLL_SELECTOR],
 		// No hover preloading: every speculative request spends the anonymous
 		// API budget. Loaders read the query cache, which lists already seed.
 		defaultPreload: false,
