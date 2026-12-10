@@ -1,7 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "tanstack-start-app",
+  "name": "sound-shelf",
   "compatibility_date": "2025-09-02",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry"
+  // Static SPA: no Worker code runs in production.
+  "assets": {
+    "directory": "./dist/client",
+    // Deep links such as /search or /audio/:id get the SPA shell (index.html).
+    "not_found_handling": "single-page-application"
+  }
 }
