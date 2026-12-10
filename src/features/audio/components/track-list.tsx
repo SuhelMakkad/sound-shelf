@@ -1,0 +1,120 @@
+import { Play } from "lucide-react";
+import { SkeletonText } from "#/components/feedback/skeleton-text";
+import { Button } from "#/components/ui/button";
+import { Skeleton } from "#/components/ui/skeleton";
+import { player } from "#/features/player/engine";
+import type { Audio } from "#/lib/openverse";
+import { cn } from "#/lib/utils";
+import { TrackRow } from "./track-row";
+
+interface TrackListProps {
+	tracks: Audio[];
+	/** Where the queue came from when played from this list, e.g. "Search · rain". */
+	context: string | null;
+	className?: string;
+}
+
+export function TrackList({ tracks, context, className }: TrackListProps) {
+	return (
+		<ol className={cn("flex flex-col gap-0.5", className)}>
+			{tracks.map((track, index) => (
+				<TrackRow
+					key={track.id}
+					track={track}
+					index={index}
+					queue={tracks}
+					context={context}
+				/>
+			))}
+		</ol>
+	);
+}
+
+export function PlayAllButton({
+	tracks,
+	context,
+	disabled = false,
+	className,
+}: {
+	tracks: Audio[];
+	context: string | null;
+	disabled?: boolean;
+	className?: string;
+}) {
+	return (
+		<Button
+			type="button"
+			className={cn("rounded-full", className)}
+			disabled={disabled || !tracks.some((track) => track.url)}
+			onClick={() => player.playQueue(tracks, 0, { context })}
+		>
+			<Play className="fill-current" /> Play all
+		</Button>
+	);
+}
+
+// Varied widths read as text rather than a grid of identical bars.
+const TITLE_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-[45%]", "w-[55%]", "w-1/3"];
+const META_WIDTHS = ["w-1/3", "w-1/4", "w-2/5", "w-[30%]", "w-1/5", "w-[35%]"];
+
+/** Mirrors `TrackRow` box for box, so loaded rows replace it in place. */
+export function TrackListSkeleton({
+	rows = 8,
+	className,
+}: {
+	rows?: number;
+	className?: string;
+}) {
+	return (
+		<output
+			aria-label="Loading tracks"
+			className={cn("flex flex-col gap-0.5", className)}
+		>
+			{Array.from({ length: rows }, (_, index) => (
+				<div
+					// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+					key={index}
+					className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-4"
+				>
+					<Skeleton className="size-12 rounded-lg" />
+
+					<div className="min-w-0">
+						<SkeletonText
+							className={cn("h-6", TITLE_WIDTHS[index % TITLE_WIDTHS.length])}
+						/>
+						<SkeletonText
+							className={cn("h-5", META_WIDTHS[index % META_WIDTHS.length])}
+						/>
+					</div>
+
+					<Skeleton className="hidden h-6 w-16 rounded-full md:block" />
+					<SkeletonText className="hidden w-12 sm:flex" />
+					<span className="size-9" />
+				</div>
+			))}
+		</output>
+	);
+}
+
+/** The "Showing N tracks · Play all" bar above a list. */
+export function TrackListToolbarSkeleton({
+	summary = true,
+	className,
+}: {
+	summary?: boolean;
+	className?: string;
+}) {
+	return (
+		<div
+			aria-hidden="true"
+			className={cn(
+				"mb-3 flex items-center gap-4",
+				summary ? "justify-between" : "justify-end",
+				className,
+			)}
+		>
+			{summary && <SkeletonText className="w-32" />}
+			<Skeleton className="h-9 w-[6.5rem] rounded-full" />
+		</div>
+	);
+}
