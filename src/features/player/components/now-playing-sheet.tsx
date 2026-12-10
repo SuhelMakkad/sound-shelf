@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import * as m from "motion/react-m";
 import type { RefObject } from "react";
 import { Artwork } from "#/components/media/artwork";
+import { ArtworkSwap, TextSwap } from "#/components/motion/swap";
 import {
 	Sheet,
 	SheetContent,
@@ -10,6 +12,7 @@ import {
 	SheetTitle,
 } from "#/components/ui/sheet";
 import { LikeButton } from "#/features/library/components/like-button";
+import { spring } from "#/lib/motion";
 import {
 	displayCreator,
 	displaySource,
@@ -105,6 +108,7 @@ export function NowPlayingSheet({
 	const context = usePlayerState((state) => state.context);
 	const error = usePlayerState((state) => state.error);
 	const queueLength = usePlayerState((state) => state.queue.length);
+	const isPaused = usePlayerState((state) => state.status === "paused");
 	const close = () => onOpenChange(false);
 
 	if (!track) return null;
@@ -130,11 +134,24 @@ export function NowPlayingSheet({
 				</SheetHeader>
 
 				<div className="flex flex-col gap-5 px-4 pb-4">
-					<Artwork
-						track={track}
-						className="mx-auto w-full max-w-72 rounded-2xl shadow-lg"
-						iconClassName="size-1/3"
-					/>
+					{/* Settles back a little while paused, like a record lifting off. */}
+					<m.div
+						className="mx-auto w-full max-w-72"
+						initial={false}
+						animate={{ scale: isPaused ? 0.92 : 1 }}
+						transition={spring.artwork}
+					>
+						<ArtworkSwap
+							id={track.id}
+							className="w-full overflow-hidden rounded-2xl shadow-lg"
+						>
+							<Artwork
+								track={track}
+								className="w-full"
+								iconClassName="size-1/3"
+							/>
+						</ArtworkSwap>
+					</m.div>
 
 					<div className="flex items-start gap-3">
 						<div className="min-w-0 flex-1">
@@ -142,12 +159,14 @@ export function NowPlayingSheet({
 								to="/audio/$id"
 								params={{ id: track.id }}
 								onClick={close}
-								className="block truncate font-display text-xl font-semibold underline-offset-2 hover:underline"
+								className="block font-display text-xl font-semibold underline-offset-2 hover:underline"
 							>
-								{displayTitle(track)}
+								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
 							</Link>
-							<p className="truncate text-sm text-muted-foreground">
-								{displayCreator(track)} · {displaySource(track.source)}
+							<p className="text-sm text-muted-foreground">
+								<TextSwap id={track.id}>
+									{displayCreator(track)} · {displaySource(track.source)}
+								</TextSwap>
 							</p>
 						</div>
 						<LikeButton track={track} size="icon" />

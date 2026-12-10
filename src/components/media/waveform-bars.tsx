@@ -1,4 +1,6 @@
+import * as m from "motion/react-m";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ease } from "#/lib/motion";
 import { cn } from "#/lib/utils";
 
 interface WaveformBarsProps {
@@ -106,6 +108,10 @@ export function WaveformBars({
 	}, [points, seed, count, size.width, size.height, barWidth, gap]);
 
 	const clamped = Math.min(1, Math.max(0, progress));
+	const hasData = !!points?.length;
+	// Real data replacing the placeholder grows out from the centre line.
+	// Data that was already cached shows at once.
+	const [startedEmpty] = useState(!hasData);
 
 	return (
 		<div ref={container} className={cn("relative h-16 w-full", className)}>
@@ -127,18 +133,28 @@ export function WaveformBars({
 							/>
 						</clipPath>
 					</defs>
-					<path
-						d={path}
-						className={cn(
-							"fill-muted-foreground/35",
-							!points?.length && "fill-muted-foreground/20",
-						)}
-					/>
-					<path
-						d={path}
-						clipPath={`url(#${clipId})`}
-						className="fill-primary"
-					/>
+					<m.g
+						key={hasData ? "data" : "placeholder"}
+						initial={
+							hasData && startedEmpty ? { scaleY: 0.3, opacity: 0.4 } : false
+						}
+						animate={{ scaleY: 1, opacity: 1 }}
+						transition={{ duration: 0.36, ease: ease.out }}
+						style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
+					>
+						<path
+							d={path}
+							className={cn(
+								"fill-muted-foreground/35",
+								!hasData && "fill-muted-foreground/20",
+							)}
+						/>
+						<path
+							d={path}
+							clipPath={`url(#${clipId})`}
+							className="fill-primary"
+						/>
+					</m.g>
 				</svg>
 			)}
 		</div>

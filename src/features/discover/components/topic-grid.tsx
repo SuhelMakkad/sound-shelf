@@ -10,11 +10,11 @@ export function TopicGrid() {
 					<Link
 						to="/search"
 						search={search}
-						className="group/topic relative flex h-full items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-transparent hover:shadow-lg focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+						className="group/topic relative flex h-full items-center gap-4 overflow-hidden rounded-2xl border bg-card p-4 transition duration-200 ease-smooth-out hover:border-transparent hover:shadow-lg focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.99] motion-safe:active:duration-75"
 					>
 						<span
 							aria-hidden
-							className="absolute inset-0 opacity-0 transition-opacity group-hover/topic:opacity-100"
+							className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover/topic:opacity-100"
 							style={{
 								background: `linear-gradient(120deg, oklch(0.6 0.13 ${hue} / 0.16), transparent 70%)`,
 							}}
@@ -33,7 +33,7 @@ export function TopicGrid() {
 								{description}
 							</span>
 						</span>
-						<ArrowUpRight className="relative size-4 shrink-0 text-muted-foreground transition-transform group-hover/topic:translate-x-0.5 group-hover/topic:-translate-y-0.5" />
+						<ArrowUpRight className="relative size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-200 ease-smooth-out group-hover/topic:text-foreground motion-safe:group-hover/topic:translate-x-0.5 motion-safe:group-hover/topic:-translate-y-0.5" />
 					</Link>
 				</li>
 			))}

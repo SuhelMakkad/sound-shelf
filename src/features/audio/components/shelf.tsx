@@ -28,9 +28,13 @@ export function Shelf({
 		const element = scroller.current;
 		if (!element) return;
 
+		const reduce = window.matchMedia(
+			"(prefers-reduced-motion: reduce)",
+		).matches;
+
 		element.scrollBy({
 			left: direction * element.clientWidth * 0.8,
-			behavior: "smooth",
+			behavior: reduce ? "auto" : "smooth",
 		});
 	}
 

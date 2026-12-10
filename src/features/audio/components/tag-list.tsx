@@ -19,7 +19,7 @@ export function TagList({
 					<Link
 						to="/search"
 						search={{ q: tag }}
-						className="inline-flex h-8 items-center rounded-full bg-secondary px-3 text-sm text-secondary-foreground transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+						className="inline-flex h-8 items-center rounded-full bg-secondary px-3 text-sm text-secondary-foreground transition-[background-color,scale] duration-150 ease-out hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:active:scale-[0.97] motion-safe:active:duration-75"
 					>
 						#{tag}
 					</Link>

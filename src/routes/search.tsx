@@ -1,9 +1,11 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, SearchX } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { EmptyState } from "#/components/feedback/empty-state";
 import { ErrorState } from "#/components/feedback/error-state";
+import { AnimatedNumber } from "#/components/motion/animated-number";
+import { FadeIn, useArrivedAfterWait } from "#/components/motion/fade-in";
 import { Button } from "#/components/ui/button";
 import {
 	PlayAllButton,
@@ -14,6 +16,7 @@ import { QuickSearches } from "#/features/discover/components/quick-searches";
 import { TopicGrid } from "#/features/discover/components/topic-grid";
 import { SearchFilters } from "#/features/search/components/search-filters";
 import { SearchResultsSkeleton } from "#/features/search/components/search-skeleton";
+import { distance } from "#/lib/motion";
 import {
 	type Audio,
 	type AudioSearch,
@@ -92,6 +95,12 @@ function SearchResults({ search }: { search: AudioSearch }) {
 		[query.data],
 	);
 	const context = search.q ? `Search · ${search.q}` : "Search results";
+	// Results that loaded while the user watched fade in; cached ones don't.
+	const reveal = useArrivedAfterWait(query.isPending);
+	// The batch the user asked for with "Load more", for this search only.
+	const searchKey = JSON.stringify(search);
+	const [appended, setAppended] = useState<{ key: string; from: number }>();
+	const enterFrom = appended?.key === searchKey ? appended.from : undefined;
 	// Rows from the previous search stand in while a new one loads.
 	const isStandIn = query.isPlaceholderData;
 	const isUpdating =
@@ -105,25 +114,27 @@ function SearchResults({ search }: { search: AudioSearch }) {
 
 	if (tracks.length === 0) {
 		return (
-			<EmptyState
-				icon={SearchX}
-				title={
-					search.q
-						? `No sounds found for “${search.q}”`
-						: "No sounds match these filters"
-				}
-				description="Try a broader word, check the spelling, or remove a filter."
-				action={
-					countActiveFilters(search) > 0 && (
-						<Button
-							variant="outline"
-							onClick={() => navigate({ search: { q: search.q } })}
-						>
-							Clear filters
-						</Button>
-					)
-				}
-			/>
+			<FadeIn enabled={reveal} rise={distance.row}>
+				<EmptyState
+					icon={SearchX}
+					title={
+						search.q
+							? `No sounds found for “${search.q}”`
+							: "No sounds match these filters"
+					}
+					description="Try a broader word, check the spelling, or remove a filter."
+					action={
+						countActiveFilters(search) > 0 && (
+							<Button
+								variant="outline"
+								onClick={() => navigate({ search: { q: search.q } })}
+							>
+								Clear filters
+							</Button>
+						)
+					}
+				/>
+			</FadeIn>
 		);
 	}
 
@@ -131,54 +142,66 @@ function SearchResults({ search }: { search: AudioSearch }) {
 		!query.hasNextPage && reachedResultCap(query.data?.pages ?? []);
 
 	return (
-		<section aria-label="Results" aria-busy={isUpdating}>
-			<div className="mb-3 flex items-center justify-between gap-4">
-				<p
-					className="flex items-center gap-2 text-sm text-muted-foreground"
-					aria-live="polite"
-				>
-					{isUpdating && <Loader2 className="size-4 animate-spin" />}
-					Showing {tracks.length} tracks
-				</p>
-				<PlayAllButton tracks={tracks} context={context} disabled={isStandIn} />
-			</div>
-
-			{/* Stand-in rows are inert so nothing plays under the new search's label. */}
-			<div
-				inert={isStandIn}
-				className={cn("transition-opacity", isUpdating && "opacity-50")}
-			>
-				<TrackList tracks={tracks} context={context} />
-			</div>
-
-			<div className="mt-8 flex flex-col items-center gap-3 text-center text-sm text-muted-foreground">
-				{query.isFetchNextPageError ? (
-					<ErrorState
-						error={query.error}
-						onRetry={() => query.fetchNextPage()}
-						title="Couldn't load more"
-						className="w-full py-8"
-					/>
-				) : query.hasNextPage ? (
-					<Button
-						variant="outline"
-						className="rounded-full px-6"
-						disabled={query.isFetchingNextPage}
-						onClick={() => query.fetchNextPage()}
+		<FadeIn enabled={reveal}>
+			<section aria-label="Results" aria-busy={isUpdating}>
+				<div className="mb-3 flex items-center justify-between gap-4">
+					<p
+						className="flex items-center gap-2 text-sm text-muted-foreground"
+						aria-live="polite"
 					>
-						{query.isFetchingNextPage && <Loader2 className="animate-spin" />}
-						Load 20 more
-					</Button>
-				) : reachedCap ? (
-					<p className="max-w-md text-pretty">
-						Openverse shows up to {MAX_RESULTS} results per search. Refine your
-						words or add a filter to explore further.
+						{isUpdating && <Loader2 className="size-4 animate-spin" />}
+						Showing <AnimatedNumber value={tracks.length} /> tracks
 					</p>
-				) : (
-					<p>That's everything for this search.</p>
-				)}
-			</div>
-		</section>
+					<PlayAllButton
+						tracks={tracks}
+						context={context}
+						disabled={isStandIn}
+					/>
+				</div>
+
+				{/* Stand-in rows are inert so nothing plays under the new search's label. */}
+				<div
+					inert={isStandIn}
+					className={cn(
+						"transition-opacity duration-180 ease-out",
+						isUpdating && "opacity-50 duration-120",
+					)}
+				>
+					<TrackList tracks={tracks} context={context} enterFrom={enterFrom} />
+				</div>
+
+				<div className="mt-8 flex flex-col items-center gap-3 text-center text-sm text-muted-foreground">
+					{query.isFetchNextPageError ? (
+						<ErrorState
+							error={query.error}
+							onRetry={() => query.fetchNextPage()}
+							title="Couldn't load more"
+							className="w-full py-8"
+						/>
+					) : query.hasNextPage ? (
+						<Button
+							variant="outline"
+							className="rounded-full px-6"
+							disabled={query.isFetchingNextPage}
+							onClick={() => {
+								setAppended({ key: searchKey, from: tracks.length });
+								query.fetchNextPage();
+							}}
+						>
+							{query.isFetchingNextPage && <Loader2 className="animate-spin" />}
+							Load 20 more
+						</Button>
+					) : reachedCap ? (
+						<p className="max-w-md text-pretty">
+							Openverse shows up to {MAX_RESULTS} results per search. Refine
+							your words or add a filter to explore further.
+						</p>
+					) : (
+						<p>That's everything for this search.</p>
+					)}
+				</div>
+			</section>
+		</FadeIn>
 	);
 }
 

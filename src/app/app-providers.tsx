@@ -1,4 +1,5 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 import { syncHistoryMarker } from "#/app/shell-markers";
 import { TooltipProvider } from "#/components/ui/tooltip";
@@ -9,6 +10,9 @@ import { player } from "#/features/player/engine";
 import { usePlayerHotkeys } from "#/features/player/hooks";
 import { useThemeHydration } from "#/features/theme/theme";
 import { persistQueryCache } from "#/lib/query-persistence";
+
+const loadMotionFeatures = () =>
+	import("#/lib/motion-features").then((module) => module.default);
 
 /**
  * Wires features together once per app: browser-only state is hydrated after
@@ -64,7 +68,13 @@ export function AppProviders({
 
 	return (
 		<QueryClientProvider client={queryClient}>
-			<TooltipProvider delayDuration={400}>{children}</TooltipProvider>
+			{/* Strict: only the lightweight `m` components, never `motion`.
+			    Reduced motion keeps fades but drops movement and scaling. */}
+			<LazyMotion features={loadMotionFeatures} strict>
+				<MotionConfig reducedMotion="user">
+					<TooltipProvider delayDuration={400}>{children}</TooltipProvider>
+				</MotionConfig>
+			</LazyMotion>
 		</QueryClientProvider>
 	);
 }

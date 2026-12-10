@@ -7,6 +7,7 @@ import {
 	SkipBack,
 	SkipForward,
 } from "lucide-react";
+import { IconSwap } from "#/components/motion/swap";
 import { Button } from "#/components/ui/button";
 import { cn } from "#/lib/utils";
 import { player } from "../engine";
@@ -39,13 +40,17 @@ export function PlayPauseButton({
 			onClick={() => player.toggle()}
 			className={cn("rounded-full", className)}
 		>
-			{status === "loading" ? (
-				<Loader2 className="animate-spin" />
-			) : isActive ? (
-				<Pause className="fill-current" />
-			) : (
-				<Play className="translate-x-px fill-current" />
-			)}
+			<IconSwap
+				id={status === "loading" ? "loading" : isActive ? "pause" : "play"}
+			>
+				{status === "loading" ? (
+					<Loader2 className="animate-spin" />
+				) : isActive ? (
+					<Pause className="fill-current" />
+				) : (
+					<Play className="translate-x-px fill-current" />
+				)}
+			</IconSwap>
 		</Button>
 	);
 }

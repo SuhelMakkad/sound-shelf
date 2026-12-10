@@ -1,31 +1,90 @@
 import { Play } from "lucide-react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import { SkeletonText } from "#/components/feedback/skeleton-text";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { player } from "#/features/player/engine";
+import { duration, ease, stagger } from "#/lib/motion";
 import type { Audio } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
-import { TrackRow } from "./track-row";
+import { type RowExit, TrackRow } from "./track-row";
 
 interface TrackListProps {
 	tracks: Audio[];
 	/** Where the queue came from when played from this list, e.g. "Search · rain". */
 	context: string | null;
 	className?: string;
+	/**
+	 * Index of the first row of a batch the user just asked for ("Load
+	 * more"). Its first few rows rise in; nothing else in the list moves.
+	 */
+	enterFrom?: number;
+	/**
+	 * Rows fade, then fold away, when they leave the list. For the user's own
+	 * lists, where a row leaves because of something they just did.
+	 */
+	animateRemovals?: boolean;
+	/** Called with a row's element when the user unlikes its track there. */
+	onRowUnliked?: (row: HTMLLIElement) => void;
 }
 
-export function TrackList({ tracks, context, className }: TrackListProps) {
+/** The row fades first, then its height folds so the rows below slide up. */
+const ROW_EXIT: RowExit = {
+	opacity: 0,
+	height: 0,
+	paddingTop: 0,
+	paddingBottom: 0,
+	transition: {
+		opacity: { duration: duration.fast, ease: ease.in },
+		default: { duration: 0.2, delay: 0.08, ease: ease.out },
+	},
+};
+
+/** Reduced motion: a quick fade, then the list closes the gap at once. */
+const ROW_EXIT_REDUCED: RowExit = {
+	opacity: 0,
+	transition: { duration: 0.08 },
+};
+
+export function TrackList({
+	tracks,
+	context,
+	className,
+	enterFrom,
+	animateRemovals = false,
+	onRowUnliked,
+}: TrackListProps) {
+	const reduceMotion = useReducedMotion();
+	const exit = animateRemovals
+		? reduceMotion
+			? ROW_EXIT_REDUCED
+			: ROW_EXIT
+		: undefined;
+
+	const rows = tracks.map((track, index) => {
+		const offset = enterFrom === undefined ? -1 : index - enterFrom;
+
+		return (
+			<TrackRow
+				key={track.id}
+				track={track}
+				index={index}
+				queue={tracks}
+				context={context}
+				enterIndex={offset >= 0 && offset < stagger.limit ? offset : undefined}
+				exit={exit}
+				onUnliked={onRowUnliked}
+			/>
+		);
+	});
+
 	return (
 		<ol className={cn("flex flex-col gap-0.5", className)}>
-			{tracks.map((track, index) => (
-				<TrackRow
-					key={track.id}
-					track={track}
-					index={index}
-					queue={tracks}
-					context={context}
-				/>
-			))}
+			{animateRemovals ? (
+				<AnimatePresence initial={false}>{rows}</AnimatePresence>
+			) : (
+				rows
+			)}
 		</ol>
 	);
 }

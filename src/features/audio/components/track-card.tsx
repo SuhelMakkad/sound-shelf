@@ -26,7 +26,7 @@ export function TrackCard({ track, index, queue, context }: TrackCardProps) {
 				>
 					<Artwork
 						track={track}
-						className="w-full rounded-xl shadow-sm ring-1 ring-border transition-transform duration-300 group-hover/card:-translate-y-0.5"
+						className="w-full rounded-xl shadow-sm ring-1 ring-border transition-[translate,box-shadow] duration-200 ease-smooth-out group-hover/card:shadow-md motion-safe:group-hover/card:-translate-y-0.5"
 					/>
 				</Link>
 
@@ -37,7 +37,7 @@ export function TrackCard({ track, index, queue, context }: TrackCardProps) {
 					context={context}
 					size="icon-lg"
 					className={cn(
-						"absolute right-2 bottom-2 shadow-lg transition-all duration-200",
+						"absolute right-2 bottom-2 shadow-lg transition duration-200 ease-smooth-out",
 						"translate-y-1 opacity-0 group-hover/card:translate-y-0 group-hover/card:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100",
 						"[@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100",
 						isCurrent && "translate-y-0 opacity-100",

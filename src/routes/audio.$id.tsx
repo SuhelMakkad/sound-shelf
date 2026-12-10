@@ -11,6 +11,7 @@ import { useMemo } from "react";
 import { ErrorState } from "#/components/feedback/error-state";
 import { NotFound } from "#/components/feedback/not-found";
 import { Artwork } from "#/components/media/artwork";
+import { FadeIn, useArrivedAfterWait } from "#/components/motion/fade-in";
 import { Button } from "#/components/ui/button";
 import { LicenseBadge } from "#/features/audio/components/license-badge";
 import { LicensePanel } from "#/features/audio/components/license-panel";
@@ -255,6 +256,7 @@ function TrackHeader({
 
 function RelatedTracks({ track }: { track: Audio }) {
 	const query = useQuery(audioQueries.related(track.id));
+	const reveal = useArrivedAfterWait(query.isPending);
 
 	if (query.isPending) return <TrackListSkeleton rows={10} />;
 	if (query.isError)
@@ -273,6 +275,8 @@ function RelatedTracks({ track }: { track: Audio }) {
 		);
 
 	return (
-		<TrackList tracks={tracks} context={`Related · ${displayTitle(track)}`} />
+		<FadeIn enabled={reveal}>
+			<TrackList tracks={tracks} context={`Related · ${displayTitle(track)}`} />
+		</FadeIn>
 	);
 }

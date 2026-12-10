@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { ErrorState } from "#/components/feedback/error-state";
+import { FadeIn, useArrivedAfterWait } from "#/components/motion/fade-in";
 import { Button } from "#/components/ui/button";
 import { Shelf, ShelfSkeleton } from "#/features/audio/components/shelf";
 import { PlayAllButton } from "#/features/audio/components/track-list";
@@ -14,6 +15,7 @@ export function FeaturedShelf() {
 	const query = useInfiniteQuery(audioQueries.search(shelf.search));
 	const tracks = query.data?.pages[0]?.results ?? [];
 	const context = `Featured · ${shelf.title}`;
+	const reveal = useArrivedAfterWait(query.isPending);
 
 	if (query.isPending)
 		return (
@@ -38,25 +40,27 @@ export function FeaturedShelf() {
 	if (tracks.length === 0) return null;
 
 	return (
-		<Shelf
-			title={shelf.title}
-			description={shelf.description}
-			tracks={tracks}
-			context={context}
-			actions={
-				<>
-					<PlayAllButton
-						tracks={tracks}
-						context={context}
-						className="hidden sm:inline-flex"
-					/>
-					<Button asChild variant="ghost" size="sm" className="rounded-full">
-						<Link to="/search" search={shelf.search}>
-							See all
-						</Link>
-					</Button>
-				</>
-			}
-		/>
+		<FadeIn enabled={reveal}>
+			<Shelf
+				title={shelf.title}
+				description={shelf.description}
+				tracks={tracks}
+				context={context}
+				actions={
+					<>
+						<PlayAllButton
+							tracks={tracks}
+							context={context}
+							className="hidden sm:inline-flex"
+						/>
+						<Button asChild variant="ghost" size="sm" className="rounded-full">
+							<Link to="/search" search={shelf.search}>
+								See all
+							</Link>
+						</Button>
+					</>
+				}
+			/>
+		</FadeIn>
 	);
 }

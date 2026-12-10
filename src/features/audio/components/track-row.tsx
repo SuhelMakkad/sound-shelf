@@ -1,11 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { Loader2, Pause, Play } from "lucide-react";
-import { memo } from "react";
+import type { TargetAndTransition } from "motion/react";
+import * as m from "motion/react-m";
+import { type CSSProperties, memo, useRef } from "react";
 import { Artwork } from "#/components/media/artwork";
+import { IconSwap } from "#/components/motion/swap";
 import { LikeButton } from "#/features/library/components/like-button";
 import { PlayingIndicator } from "#/features/player/components/playing-indicator";
 import { player } from "#/features/player/engine";
 import { useTrackPlayback } from "#/features/player/hooks";
+import { stagger } from "#/lib/motion";
 import {
 	type Audio,
 	displayCreator,
@@ -38,7 +42,7 @@ function ArtworkButton({ track, index, queue, context }: TrackRowProps) {
 				if (playback) player.toggle();
 				else player.playQueue(queue, index, { context });
 			}}
-			className="group/art relative size-12 shrink-0 overflow-hidden rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+			className="group/art relative size-12 shrink-0 overflow-hidden rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-95 motion-safe:active:duration-75"
 		>
 			<Artwork track={track} className="size-full" />
 
@@ -50,35 +54,67 @@ function ArtworkButton({ track, index, queue, context }: TrackRowProps) {
 					"[@media(hover:none)]:bg-black/25 [@media(hover:none)]:opacity-100",
 				)}
 			>
-				{playback === "loading" ? (
-					<Loader2 className="size-5 animate-spin" />
-				) : playback === "playing" ? (
-					<>
-						<PlayingIndicator className="text-primary group-hover/art:hidden" />
-						<Pause className="hidden size-5 fill-current group-hover/art:block" />
-					</>
-				) : (
+				{/* Only the current row swaps with motion; the rest stay static. */}
+				{playback === null ? (
 					<Play className="size-5 translate-x-px fill-current" />
+				) : (
+					<IconSwap id={playback}>
+						{playback === "loading" ? (
+							<Loader2 className="size-5 animate-spin" />
+						) : playback === "playing" ? (
+							<>
+								<PlayingIndicator className="text-primary group-hover/art:hidden" />
+								<Pause className="hidden size-5 fill-current group-hover/art:block" />
+							</>
+						) : (
+							<Play className="size-5 translate-x-px fill-current" />
+						)}
+					</IconSwap>
 				)}
 			</span>
 		</button>
 	);
 }
 
+/** How a row leaves a list that animates removals; see `TrackList`. */
+export type RowExit = TargetAndTransition;
+
+interface RowMotionProps {
+	/** Position within a batch the user just loaded: the row rises in after this many steps. */
+	enterIndex?: number;
+	/** Set when the row's list animates removals: how the row leaves. */
+	exit?: RowExit;
+	/** Called with the row's element when the user unlikes its track here. */
+	onUnliked?: (row: HTMLLIElement) => void;
+}
+
 /** A dense, scannable row: artwork doubles as the play control. */
-export const TrackRow = memo(function TrackRow(props: TrackRowProps) {
+export const TrackRow = memo(function TrackRow({
+	enterIndex,
+	exit,
+	onUnliked,
+	...props
+}: TrackRowProps & RowMotionProps) {
 	const { track } = props;
 	const isCurrent = useTrackPlayback(track.id) !== null;
 	const duration = formatDurationMs(track.duration);
+	const row = useRef<HTMLLIElement>(null);
+	const entering = enterIndex !== undefined;
 
-	return (
-		<li
-			className={cn(
-				"group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent/60",
-				"sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-4",
-				isCurrent && "bg-primary/[0.07] hover:bg-primary/10",
-			)}
-		>
+	const className = cn(
+		"group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent/60",
+		"sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-4",
+		isCurrent && "bg-primary/[0.07] hover:bg-primary/10",
+		entering && "row-enter",
+	);
+	const style = entering
+		? ({
+				"--enter-delay": `${enterIndex * stagger.step * 1000}ms`,
+			} as CSSProperties)
+		: undefined;
+
+	const content = (
+		<>
 			<ArtworkButton {...props} />
 
 			<div className="min-w-0">
@@ -110,7 +146,27 @@ export const TrackRow = memo(function TrackRow(props: TrackRowProps) {
 				{duration}
 			</span>
 
-			<LikeButton track={track} />
+			<LikeButton
+				track={track}
+				onToggled={(nowLiked) => {
+					if (!nowLiked && row.current) onUnliked?.(row.current);
+				}}
+			/>
+		</>
+	);
+
+	// Only lists that animate removals pay for a motion element per row.
+	if (exit) {
+		return (
+			<m.li ref={row} className={className} style={style} exit={exit}>
+				{content}
+			</m.li>
+		);
+	}
+
+	return (
+		<li ref={row} className={className} style={style}>
+			{content}
 		</li>
 	);
 });

@@ -1,7 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Heart, History } from "lucide-react";
-import { useMemo } from "react";
+import { AnimatePresence, LayoutGroup } from "motion/react";
+import * as m from "motion/react-m";
+import { type MouseEvent, useMemo, useState } from "react";
 import { EmptyState } from "#/components/feedback/empty-state";
+import { AnimatedNumber } from "#/components/motion/animated-number";
+import { FadeIn, useArrivedAfterWait } from "#/components/motion/fade-in";
 import { Button } from "#/components/ui/button";
 import {
 	PlayAllButton,
@@ -10,6 +14,7 @@ import {
 import { LibraryTracksSkeleton } from "#/features/library/components/library-skeleton";
 import { notifyUnsaved } from "#/features/library/notify-unsaved";
 import { library, useLibrary } from "#/features/library/store";
+import { distance, spring, transition } from "#/lib/motion";
 import { cn } from "#/lib/utils";
 
 type LibraryTab = "liked" | "history";
@@ -21,11 +26,57 @@ export const Route = createFileRoute("/library")({
 	component: LibraryPage,
 });
 
+const SECTIONS_LABEL = "Library sections";
+
+/** Focus the selected section link, e.g. when the list under it empties. */
+function focusActiveSection() {
+	document
+		.querySelector<HTMLElement>(
+			`nav[aria-label="${SECTIONS_LABEL}"] [aria-current="page"]`,
+		)
+		?.focus();
+}
+
+/**
+ * An unliked row leaves the Liked list. If focus was in it, move focus to
+ * the next row's heart, else the previous row's, else the section link, so
+ * keyboard users keep their place.
+ */
+function focusAfterUnlike(row: HTMLLIElement) {
+	if (!row.contains(document.activeElement)) return;
+
+	for (const step of [
+		"nextElementSibling",
+		"previousElementSibling",
+	] as const) {
+		let sibling = row[step];
+
+		// Rows that are still fading out are inert.
+		while (sibling?.hasAttribute("inert")) sibling = sibling[step];
+
+		const heart = sibling?.querySelector<HTMLElement>("button[aria-pressed]");
+
+		if (heart) {
+			heart.focus();
+			return;
+		}
+	}
+
+	focusActiveSection();
+}
+
 function LibraryPage() {
 	const { tab = "liked" } = Route.useSearch();
 	const hydrated = useLibrary((state) => state.hydrated);
 	const likedCount = useLibrary((state) => state.liked.length);
 	const historyCount = useLibrary((state) => state.history.length);
+
+	// The list fades in after a cold load reads storage, and when the
+	// section changes; returning to the page shows it at once.
+	const loadedLate = useArrivedAfterWait(!hydrated);
+	const [shownTab, setShownTab] = useState({ tab, changed: false });
+
+	if (shownTab.tab !== tab) setShownTab({ tab, changed: true });
 
 	return (
 		<div className="page pt-8 sm:pt-10">
@@ -38,29 +89,31 @@ function LibraryPage() {
 				</p>
 			</header>
 
-			<nav aria-label="Library sections" className="mb-6 flex gap-2">
-				<TabLink
-					tab="liked"
-					active={tab === "liked"}
-					icon={Heart}
-					label="Liked"
-					count={hydrated ? likedCount : null}
-				/>
-				<TabLink
-					tab="history"
-					active={tab === "history"}
-					icon={History}
-					label="Recently played"
-					count={hydrated ? historyCount : null}
-				/>
-			</nav>
+			<LayoutGroup id="library-sections">
+				<nav aria-label={SECTIONS_LABEL} className="mb-6 flex gap-2">
+					<TabLink
+						tab="liked"
+						active={tab === "liked"}
+						icon={Heart}
+						label="Liked"
+						count={hydrated ? likedCount : null}
+					/>
+					<TabLink
+						tab="history"
+						active={tab === "history"}
+						icon={History}
+						label="Recently played"
+						count={hydrated ? historyCount : null}
+					/>
+				</nav>
+			</LayoutGroup>
 
 			{!hydrated ? (
 				<LibraryTracksSkeleton />
-			) : tab === "liked" ? (
-				<LikedTracks />
 			) : (
-				<RecentlyPlayed />
+				<FadeIn key={tab} enabled={loadedLate || shownTab.changed}>
+					{tab === "liked" ? <LikedTracks /> : <RecentlyPlayed />}
+				</FadeIn>
 			)}
 		</div>
 	);
@@ -84,44 +137,72 @@ function TabLink({
 		<Link
 			to="/library"
 			search={tab === "liked" ? {} : { tab }}
+			// Switching sections keeps the page where it is.
+			resetScroll={false}
+			// Exact, so Liked (no search) isn't also "active" on ?tab=history.
+			activeOptions={{ exact: true }}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+				"relative inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold text-muted-foreground transition-[color,background-color,border-color] duration-200 ease-out hover:bg-accent hover:text-foreground",
 				active &&
-					"border-transparent bg-foreground text-background hover:bg-foreground hover:text-background",
+					"border-transparent text-background hover:bg-transparent hover:text-background",
 			)}
 		>
-			<Icon className="size-4" /> {label}
-			<span className="min-w-[1ch] tabular-nums opacity-70">{count}</span>
+			{/* One pill slides between the sections. */}
+			{active && (
+				<m.span
+					layoutId="selected-section"
+					aria-hidden
+					className="absolute -inset-px rounded-full bg-foreground"
+					transition={spring.pill}
+				/>
+			)}
+
+			<span className="relative flex items-center gap-2">
+				<Icon className="size-4" /> {label}
+				<span className="min-w-[1ch] opacity-70">
+					{count !== null && <AnimatedNumber value={count} />}
+				</span>
+			</span>
 		</Link>
 	);
 }
 
+/** The list leaves with a short fade before the empty state rises in. */
+const LIST_EXIT = { opacity: 0, transition: transition.exit };
+
 function LikedTracks() {
 	const liked = useLibrary((state) => state.liked);
 
-	if (liked.length === 0) {
-		return (
-			<EmptyState
-				icon={Heart}
-				title="No liked tracks yet"
-				description="Tap the heart on any track to keep it here."
-				action={
-					<Button asChild variant="outline" className="rounded-full">
-						<Link to="/">Discover something</Link>
-					</Button>
-				}
-			/>
-		);
-	}
-
 	return (
-		<section aria-label="Liked tracks">
-			<div className="mb-3 flex justify-end">
-				<PlayAllButton tracks={liked} context="Liked tracks" />
-			</div>
-			<TrackList tracks={liked} context="Liked tracks" />
-		</section>
+		<AnimatePresence mode="wait" initial={false}>
+			{liked.length === 0 ? (
+				<FadeIn key="empty" rise={distance.row}>
+					<EmptyState
+						icon={Heart}
+						title="No liked tracks yet"
+						description="Tap the heart on any track to keep it here."
+						action={
+							<Button asChild variant="outline" className="rounded-full">
+								<Link to="/">Discover something</Link>
+							</Button>
+						}
+					/>
+				</FadeIn>
+			) : (
+				<m.section key="list" aria-label="Liked tracks" exit={LIST_EXIT}>
+					<div className="mb-3 flex justify-end">
+						<PlayAllButton tracks={liked} context="Liked tracks" />
+					</div>
+					<TrackList
+						tracks={liked}
+						context="Liked tracks"
+						animateRemovals
+						onRowUnliked={focusAfterUnlike}
+					/>
+				</m.section>
+			)}
+		</AnimatePresence>
 	);
 }
 
@@ -129,31 +210,40 @@ function RecentlyPlayed() {
 	const history = useLibrary((state) => state.history);
 	const tracks = useMemo(() => history.map((entry) => entry.track), [history]);
 
-	if (tracks.length === 0) {
-		return (
-			<EmptyState
-				icon={History}
-				title="Nothing played yet"
-				description="Tracks you listen to will show up here."
-			/>
-		);
+	function clearHistory(event: MouseEvent<HTMLButtonElement>) {
+		const hadFocus = event.currentTarget === document.activeElement;
+
+		if (!library.clearHistory()) notifyUnsaved();
+
+		// The button is about to leave with the list.
+		if (hadFocus) focusActiveSection();
 	}
 
 	return (
-		<section aria-label="Recently played">
-			<div className="mb-3 flex items-center justify-end gap-2">
-				<Button
-					variant="ghost"
-					className="rounded-full text-muted-foreground"
-					onClick={() => {
-						if (!library.clearHistory()) notifyUnsaved();
-					}}
-				>
-					Clear history
-				</Button>
-				<PlayAllButton tracks={tracks} context="Recently played" />
-			</div>
-			<TrackList tracks={tracks} context="Recently played" />
-		</section>
+		<AnimatePresence mode="wait" initial={false}>
+			{tracks.length === 0 ? (
+				<FadeIn key="empty" rise={distance.row}>
+					<EmptyState
+						icon={History}
+						title="Nothing played yet"
+						description="Tracks you listen to will show up here."
+					/>
+				</FadeIn>
+			) : (
+				<m.section key="list" aria-label="Recently played" exit={LIST_EXIT}>
+					<div className="mb-3 flex items-center justify-end gap-2">
+						<Button
+							variant="ghost"
+							className="rounded-full text-muted-foreground"
+							onClick={clearHistory}
+						>
+							Clear history
+						</Button>
+						<PlayAllButton tracks={tracks} context="Recently played" />
+					</div>
+					<TrackList tracks={tracks} context="Recently played" />
+				</m.section>
+			)}
+		</AnimatePresence>
 	);
 }

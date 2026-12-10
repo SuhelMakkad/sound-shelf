@@ -6,6 +6,7 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense } from "react";
+import { PageTransition } from "#/app/page-transition";
 import { SHELL_SCRIPT } from "#/app/shell-markers";
 import { AppFooter } from "#/components/layout/app-footer";
 import { AppHeader } from "#/components/layout/app-header";
@@ -96,7 +97,9 @@ function RootLayout() {
 			<RateLimitBanner />
 
 			<main id="main" className="flex-1 pb-12">
-				<Outlet />
+				<PageTransition>
+					<Outlet />
+				</PageTransition>
 			</main>
 
 			<AppFooter />

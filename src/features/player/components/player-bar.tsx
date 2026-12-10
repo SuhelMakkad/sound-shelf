@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ListMusic, TriangleAlert } from "lucide-react";
+import * as m from "motion/react-m";
 import { type MouseEvent, useRef, useState } from "react";
 import { Artwork } from "#/components/media/artwork";
+import { ArtworkSwap, TextSwap } from "#/components/motion/swap";
 import { Button } from "#/components/ui/button";
 import { LikeButton } from "#/features/library/components/like-button";
+import { duration, ease } from "#/lib/motion";
 import { displayCreator, displayTitle } from "#/lib/openverse";
 import { useCurrentTrack, usePlayerState } from "../hooks";
 import { NowPlayingSheet } from "./now-playing-sheet";
@@ -46,9 +49,14 @@ export function PlayerBar() {
 				<div className="h-(--player-height)" />
 			</div>
 
-			<section
+			{/* Docks from below the first time something plays. Track changes
+			    swap only the artwork and text inside, never the controls. */}
+			<m.section
 				aria-label="Audio player"
-				className="fixed inset-x-0 bottom-0 z-40 border-t bg-player pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl animate-in slide-in-from-bottom duration-300"
+				initial={{ y: "100%" }}
+				animate={{ y: 0 }}
+				transition={{ duration: duration.dock, ease: ease.out }}
+				className="fixed inset-x-0 bottom-0 z-40 border-t bg-player pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl"
 			>
 				<ProgressLine className="md:hidden" />
 
@@ -58,9 +66,14 @@ export function PlayerBar() {
 							type="button"
 							onClick={openSheet}
 							aria-label="Open now playing"
-							className="shrink-0 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+							className="shrink-0 rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-95 motion-safe:active:duration-75"
 						>
-							<Artwork track={track} className="size-12 rounded-lg shadow-sm" />
+							<ArtworkSwap
+								id={track.id}
+								className="size-12 overflow-hidden rounded-lg shadow-sm"
+							>
+								<Artwork track={track} className="size-12" />
+							</ArtworkSwap>
 						</button>
 
 						<div className="min-w-0">
@@ -68,16 +81,16 @@ export function PlayerBar() {
 							<button
 								type="button"
 								onClick={openSheet}
-								className="block max-w-full truncate text-left text-sm font-semibold md:hidden"
+								className="block max-w-full text-left text-sm font-semibold md:hidden"
 							>
-								{displayTitle(track)}
+								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
 							</button>
 							<Link
 								to="/audio/$id"
 								params={{ id: track.id }}
-								className="hidden truncate text-sm font-semibold underline-offset-2 hover:underline md:block"
+								className="hidden text-sm font-semibold underline-offset-2 hover:underline md:block"
 							>
-								{displayTitle(track)}
+								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
 							</Link>
 
 							{error ? (
@@ -88,8 +101,8 @@ export function PlayerBar() {
 									<TriangleAlert className="size-3 shrink-0" /> {error}
 								</p>
 							) : (
-								<p className="truncate text-xs text-muted-foreground">
-									{displayCreator(track)}
+								<p className="text-xs text-muted-foreground">
+									<TextSwap id={track.id}>{displayCreator(track)}</TextSwap>
 								</p>
 							)}
 						</div>
@@ -121,7 +134,7 @@ export function PlayerBar() {
 						</Button>
 					</div>
 				</div>
-			</section>
+			</m.section>
 
 			<NowPlayingSheet
 				open={sheetOpen}

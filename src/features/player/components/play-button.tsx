@@ -1,5 +1,6 @@
 import { Loader2, Pause, Play } from "lucide-react";
 import type { ComponentProps } from "react";
+import { IconSwap } from "#/components/motion/swap";
 import { Button } from "#/components/ui/button";
 import { type Audio, displayTitle } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
@@ -45,14 +46,26 @@ export function PlayButton({
 			className={cn("rounded-full", className)}
 			{...props}
 		>
-			{playback === "loading" ? (
-				<Loader2 className="animate-spin" />
-			) : isActive ? (
-				<Pause className="fill-current" />
-			) : (
-				<Play className="translate-x-px fill-current" />
+			<IconSwap
+				id={playback === "loading" ? "loading" : isActive ? "pause" : "play"}
+			>
+				{playback === "loading" ? (
+					<Loader2 className="animate-spin" />
+				) : isActive ? (
+					<Pause className="fill-current" />
+				) : (
+					<Play className="translate-x-px fill-current" />
+				)}
+			</IconSwap>
+			{withLabel && (
+				// Sized for the longer word, so the button keeps its width.
+				<span className="grid *:[grid-area:1/1]">
+					<span aria-hidden className="invisible">
+						Pause
+					</span>
+					<span>{isActive ? "Pause" : "Play"}</span>
+				</span>
 			)}
-			{withLabel && (isActive ? "Pause" : "Play")}
 		</Button>
 	);
 }

@@ -85,6 +85,10 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
+
+  /* Motion tokens; src/lib/motion.ts holds the same values for Motion. */
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 @layer base {
@@ -201,10 +205,45 @@
   }
 }
 
+/*
+ * Rows appended by "Load more" rise into place, a few at a time. The delay
+ * comes from the row's --enter-delay.
+ */
+.row-enter {
+  animation: row-enter 180ms var(--ease-smooth-out) var(--enter-delay, 0ms) both;
+}
+
+@keyframes row-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/*
+ * Reduced motion: nothing travels or pulses; short fades stay. Spinners keep
+ * turning, because they say that work is in progress. Press and hover
+ * movement use Tailwind's motion-safe: variant instead.
+ */
 @media (prefers-reduced-motion: reduce) {
   .eq > span {
     animation: none;
     transform: scaleY(0.6);
+  }
+
+  [data-slot='skeleton'] {
+    animation: none;
+  }
+
+  .row-enter {
+    animation-name: row-fade-in;
+    animation-delay: 0ms;
+  }
+}
+
+@keyframes row-fade-in {
+  from {
+    opacity: 0;
   }
 }
 
