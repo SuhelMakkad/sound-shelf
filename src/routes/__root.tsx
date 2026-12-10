@@ -1,74 +1,111 @@
+import type { QueryClient } from "@tanstack/react-query";
 import {
-  HeadContent,
-  Scripts,
-  createRootRouteWithContext,
-} from '@tanstack/react-router'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
+	createRootRouteWithContext,
+	HeadContent,
+	Outlet,
+	Scripts,
+} from "@tanstack/react-router";
+import { lazy, type ReactNode, Suspense } from "react";
+import { SHELL_ROUTE_SCRIPT } from "#/app/route-skeleton";
+import { AppFooter } from "#/components/layout/app-footer";
+import { AppHeader } from "#/components/layout/app-header";
+import { RateLimitBanner } from "#/components/layout/rate-limit-banner";
+import { Toaster } from "#/components/ui/sonner";
+import { PlayerBar } from "#/features/player/components/player-bar";
+import { THEME_INIT_SCRIPT } from "#/features/theme/theme";
+import appCss from "../styles.css?url";
 
-import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
-
-import appCss from '../styles.css?url'
-
-import type { QueryClient } from '@tanstack/react-query'
-
-interface MyRouterContext {
-  queryClient: QueryClient
+interface RouterContext {
+	queryClient: QueryClient;
 }
 
-const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getItem('theme');var mode=(stored==='light'||stored==='dark'||stored==='auto')?stored:'auto';var prefersDark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='auto'?(prefersDark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);if(mode==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',mode)}root.style.colorScheme=resolved;}catch(e){}})();`
+// Sans throughout: Bricolage Grotesque gives headings some character, Manrope
+// keeps body text and controls calm and legible.
+const FONTS_URL =
+	"https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Manrope:wght@400..800&display=swap";
 
-export const Route = createRootRouteWithContext<MyRouterContext>()({
-  head: () => ({
-    meta: [
-      {
-        charSet: 'utf-8',
-      },
-      {
-        name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
-      },
-      {
-        title: 'TanStack Start Starter',
-      },
-    ],
-    links: [
-      {
-        rel: 'stylesheet',
-        href: appCss,
-      },
-    ],
-  }),
-  shellComponent: RootDocument,
-})
+const Devtools = import.meta.env.DEV
+	? lazy(() => import("#/app/devtools"))
+	: () => null;
 
-function RootDocument({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        <HeadContent />
-      </head>
-      <body className="font-sans antialiased [overflow-wrap:anywhere] selection:bg-[rgba(79,184,178,0.24)]">
-        <Header />
-        {children}
-        <Footer />
-        <TanStackDevtools
-          config={{
-            position: 'bottom-right',
-          }}
-          plugins={[
-            {
-              name: 'Tanstack Router',
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-            TanStackQueryDevtools,
-          ]}
-        />
-        <Scripts />
-      </body>
-    </html>
-  )
+export const Route = createRootRouteWithContext<RouterContext>()({
+	head: () => ({
+		meta: [
+			{ charSet: "utf-8" },
+			{
+				name: "viewport",
+				content: "width=device-width, initial-scale=1, viewport-fit=cover",
+			},
+			{ title: "Sound Shelf · Free music, sounds and recordings" },
+			{
+				name: "description",
+				content:
+					"Browse and listen to millions of openly licensed songs, sound effects and recordings from Openverse.",
+			},
+			{ name: "theme-color", content: "#1d1a17" },
+		],
+		links: [
+			{ rel: "preconnect", href: "https://fonts.googleapis.com" },
+			{
+				rel: "preconnect",
+				href: "https://fonts.gstatic.com",
+				crossOrigin: "anonymous",
+			},
+			{ rel: "stylesheet", href: FONTS_URL },
+			{ rel: "stylesheet", href: appCss },
+			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+			{ rel: "preconnect", href: "https://api.openverse.org" },
+		],
+	}),
+	shellComponent: RootDocument,
+	component: RootLayout,
+});
+
+/** The prerendered SPA shell. Dark is the default until the theme script runs. */
+function RootDocument({ children }: { children: ReactNode }) {
+	return (
+		<html lang="en" className="dark" suppressHydrationWarning>
+			<head>
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static theme bootstrap */}
+				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static shell bootstrap */}
+				<script dangerouslySetInnerHTML={{ __html: SHELL_ROUTE_SCRIPT }} />
+				<HeadContent />
+			</head>
+			<body>
+				{children}
+				<Scripts />
+			</body>
+		</html>
+	);
+}
+
+function RootLayout() {
+	return (
+		// A column at least one screen tall: the footer sits at the bottom even
+		// when a page is short, and the player bar's spacer keeps it visible.
+		<div className="flex min-h-dvh flex-col">
+			<a
+				href="#main"
+				className="sr-only z-50 rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+			>
+				Skip to content
+			</a>
+
+			<AppHeader />
+			<RateLimitBanner />
+
+			<main id="main" className="flex-1 pb-12">
+				<Outlet />
+			</main>
+
+			<AppFooter />
+			<PlayerBar />
+			<Toaster position="top-center" />
+
+			<Suspense>
+				<Devtools />
+			</Suspense>
+		</div>
+	);
 }

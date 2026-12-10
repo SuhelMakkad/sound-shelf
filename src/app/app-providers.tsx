@@ -1,0 +1,68 @@
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useEffect } from "react";
+import { TooltipProvider } from "#/components/ui/tooltip";
+import { audioCachePersistence } from "#/features/audio/cache-policy";
+import { audioQueries } from "#/features/audio/queries";
+import { library } from "#/features/library/store";
+import { player } from "#/features/player/engine";
+import { usePlayerHotkeys } from "#/features/player/hooks";
+import { useThemeHydration } from "#/features/theme/theme";
+import { persistQueryCache } from "#/lib/query-persistence";
+
+/**
+ * Wires features together once per app: browser-only state is hydrated after
+ * React has hydrated the prerendered shell, so the first render matches it.
+ */
+function useAppBootstrap(queryClient: QueryClient) {
+	useThemeHydration();
+	usePlayerHotkeys();
+
+	useEffect(
+		() => persistQueryCache(queryClient, audioCachePersistence),
+		[queryClient],
+	);
+
+	useEffect(() => library.hydrate(), []);
+
+	useEffect(() => {
+		player.hydrate();
+
+		// Media URLs can expire: let the player force-refresh a track's metadata,
+		// and update saved copies so the library does not replay a dead URL.
+		player.setTrackResolver(async (track) => {
+			const fresh = await queryClient.fetchQuery({
+				...audioQueries.detail(track.id),
+				staleTime: 0,
+			});
+
+			library.refreshTrack(fresh);
+
+			return fresh;
+		});
+
+		const stopRecording = player.onTrackStart((track) =>
+			library.recordPlay(track),
+		);
+
+		return () => {
+			stopRecording();
+			player.setTrackResolver(null);
+		};
+	}, [queryClient]);
+}
+
+export function AppProviders({
+	queryClient,
+	children,
+}: {
+	queryClient: QueryClient;
+	children: ReactNode;
+}) {
+	useAppBootstrap(queryClient);
+
+	return (
+		<QueryClientProvider client={queryClient}>
+			<TooltipProvider delayDuration={400}>{children}</TooltipProvider>
+		</QueryClientProvider>
+	);
+}

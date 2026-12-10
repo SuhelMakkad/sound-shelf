@@ -1,28 +1,37 @@
-import { createRouter as createTanStackRouter } from '@tanstack/react-router'
-import { routeTree } from './routeTree.gen'
-
-import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
-
-import { getContext } from './integrations/tanstack-query/root-provider'
+import { createRouter } from "@tanstack/react-router";
+import { AppProviders } from "#/app/app-providers";
+import { createAppQueryClient } from "#/app/query-client";
+import { RouteSkeleton } from "#/app/route-skeleton";
+import { NotFound } from "#/components/feedback/not-found";
+import { RouteError } from "#/components/feedback/route-error";
+import { routeTree } from "./route-tree.gen";
 
 export function getRouter() {
-  const context = getContext()
+	const queryClient = createAppQueryClient();
 
-  const router = createTanStackRouter({
-    routeTree,
-    context,
-    scrollRestoration: true,
-    defaultPreload: 'intent',
-    defaultPreloadStaleTime: 0,
-  })
+	const router = createRouter({
+		routeTree,
+		context: { queryClient },
+		scrollRestoration: true,
+		// No hover preloading: every speculative request spends the anonymous
+		// API budget. Loaders read the query cache, which lists already seed.
+		defaultPreload: false,
+		// One pending component for all routes keeps the prerendered shell and
+		// the first client render identical (see RouteSkeleton).
+		defaultPendingComponent: RouteSkeleton,
+		defaultPendingMs: 150,
+		defaultErrorComponent: RouteError,
+		defaultNotFoundComponent: () => <NotFound />,
+		Wrap: ({ children }) => (
+			<AppProviders queryClient={queryClient}>{children}</AppProviders>
+		),
+	});
 
-  setupRouterSsrQueryIntegration({ router, queryClient: context.queryClient })
-
-  return router
+	return router;
 }
 
-declare module '@tanstack/react-router' {
-  interface Register {
-    router: ReturnType<typeof getRouter>
-  }
+declare module "@tanstack/react-router" {
+	interface Register {
+		router: ReturnType<typeof getRouter>;
+	}
 }
