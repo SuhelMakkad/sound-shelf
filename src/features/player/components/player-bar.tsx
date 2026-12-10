@@ -36,8 +36,15 @@ export function PlayerBar() {
 
 	return (
 		<>
-			{/* Holds the bar's height in the page flow, so the footer is never hidden under it. */}
-			<div aria-hidden="true" className="h-(--player-height) shrink-0" />
+			{/* Holds the bar's full height in the page flow (border, phone progress
+			    line and safe area included), so the footer is never under it. */}
+			<div
+				aria-hidden="true"
+				className="shrink-0 border-t border-transparent pb-[env(safe-area-inset-bottom)]"
+			>
+				<div className="h-0.5 md:hidden" />
+				<div className="h-(--player-height)" />
+			</div>
 
 			<section
 				aria-label="Audio player"
