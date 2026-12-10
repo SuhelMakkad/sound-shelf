@@ -97,9 +97,11 @@ function SearchResults({ search }: { search: AudioSearch }) {
 	const context = search.q ? `Search · ${search.q}` : "Search results";
 	// Results that loaded while the user watched fade in; cached ones don't.
 	const reveal = useArrivedAfterWait(query.isPending);
-	// The batch the user asked for with "Load more", for this search only.
+	// The batch the user asked for with "Load more". Forgotten as soon as
+	// the search changes, so returning to a cached search shows it still.
 	const searchKey = JSON.stringify(search);
 	const [appended, setAppended] = useState<{ key: string; from: number }>();
+	if (appended && appended.key !== searchKey) setAppended(undefined);
 	const enterFrom = appended?.key === searchKey ? appended.from : undefined;
 	// Rows from the previous search stand in while a new one loads.
 	const isStandIn = query.isPlaceholderData;

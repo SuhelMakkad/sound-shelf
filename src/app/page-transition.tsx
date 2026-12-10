@@ -1,7 +1,12 @@
 import { useRouterState } from "@tanstack/react-router";
 import * as m from "motion/react-m";
 import { type ReactNode, useState } from "react";
+import {
+	isHeroArriving,
+	useHeroCleanup,
+} from "#/features/audio/hero-transition";
 import { distance, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 
 /**
  * Identifies what the page area shows: the deepest match's path, and
@@ -25,15 +30,20 @@ function selectPageKey(state: {
 export function PageTransition({ children }: { children: ReactNode }) {
 	const pageKey = useRouterState({ select: selectPageKey });
 	const [shown, setShown] = useState({ key: pageKey, changed: false });
+	const { ready, reduced } = useMotionPolicy();
+	// A hero navigation is already animating the page as a view transition.
+	const animate = ready && shown.changed && !isHeroArriving();
+
+	useHeroCleanup();
 
 	if (shown.key !== pageKey) setShown({ key: pageKey, changed: true });
 
 	return (
 		<m.div
 			key={pageKey}
-			initial={shown.changed ? { opacity: 0, y: distance.page } : false}
+			initial={animate ? { opacity: 0, y: distance.page } : false}
 			animate={{ opacity: 1, y: 0 }}
-			transition={transition.reveal}
+			transition={reduced ? transition.reducedFade : transition.reveal}
 		>
 			{children}
 		</m.div>

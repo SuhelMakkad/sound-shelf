@@ -7,7 +7,7 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { ErrorState } from "#/components/feedback/error-state";
 import { NotFound } from "#/components/feedback/not-found";
 import { Artwork } from "#/components/media/artwork";
@@ -21,6 +21,7 @@ import {
 	TrackListSkeleton,
 } from "#/features/audio/components/track-list";
 import { TrackWaveform } from "#/features/audio/components/track-waveform";
+import { useHeroTarget } from "#/features/audio/hero-transition";
 import { audioQueries } from "#/features/audio/queries";
 import { LikeButton } from "#/features/library/components/like-button";
 import { PlayButton } from "#/features/player/components/play-button";
@@ -108,14 +109,21 @@ function TrackPage() {
 		[track, related.data],
 	);
 	const context = `Track · ${displayTitle(track)}`;
+	const hero = useRef<HTMLElement>(null);
+	useHeroTarget(hero, track.id);
 
 	return (
 		<div className="ambient-glow">
 			<div className="page pt-6">
 				<BackButton />
 
-				<section className="mt-4 grid items-end gap-6 sm:grid-cols-[minmax(0,220px)_1fr] md:grid-cols-[minmax(0,260px)_1fr] md:gap-10">
+				<section
+					ref={hero}
+					className="mt-4 grid items-end gap-6 sm:grid-cols-[minmax(0,220px)_1fr] md:grid-cols-[minmax(0,260px)_1fr] md:gap-10"
+				>
 					<Artwork
+						data-hero="art"
+						loading="eager"
 						track={track}
 						className="w-full max-w-60 rounded-2xl shadow-2xl ring-1 ring-border sm:max-w-none"
 						iconClassName="size-1/3"
@@ -180,7 +188,10 @@ function TrackHeader({
 			<p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">
 				{kicker}
 			</p>
-			<h1 className="mt-2 font-display text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-5xl">
+			<h1
+				data-hero="title"
+				className="mt-2 w-fit max-w-full font-display text-3xl leading-tight font-semibold tracking-tight text-balance break-words sm:text-5xl"
+			>
 				{displayTitle(track)}
 			</h1>
 
@@ -191,12 +202,16 @@ function TrackHeader({
 						href={track.creator_url}
 						target="_blank"
 						rel="noreferrer"
-						className="font-semibold text-foreground underline-offset-2 hover:underline"
+						data-hero="creator"
+						className="inline-block font-semibold text-foreground underline-offset-2 hover:underline"
 					>
 						{displayCreator(track)}
 					</a>
 				) : (
-					<span className="font-semibold text-foreground">
+					<span
+						data-hero="creator"
+						className="inline-block font-semibold text-foreground"
+					>
 						{displayCreator(track)}
 					</span>
 				)}
@@ -229,7 +244,6 @@ function TrackHeader({
 					index={0}
 					context={context}
 					withLabel
-					className="px-7"
 				/>
 				<LikeButton track={track} size="icon-lg" className="border" />
 				{track.foreign_landing_url && (

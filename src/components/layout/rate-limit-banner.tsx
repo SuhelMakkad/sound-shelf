@@ -1,8 +1,9 @@
 import { Hourglass } from "lucide-react";
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useRateLimitRemaining } from "#/hooks/use-rate-limit";
-import { duration, ease } from "#/lib/motion";
+import { duration, ease, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 
 /**
  * Opens and closes smoothly so the page below slides rather than jumps.
@@ -10,8 +11,9 @@ import { duration, ease } from "#/lib/motion";
  */
 export function RateLimitBanner() {
 	const remaining = useRateLimitRemaining();
-	const reduceMotion = useReducedMotion();
-	const fold = reduceMotion ? { duration: 0 } : undefined;
+	const { ready, reduced } = useMotionPolicy();
+	const fold = reduced ? { duration: 0 } : undefined;
+	const fade = reduced ? transition.reducedFade : undefined;
 
 	return (
 		<AnimatePresence initial={false}>
@@ -19,13 +21,13 @@ export function RateLimitBanner() {
 				<m.div
 					key="rate-limit"
 					className="overflow-hidden"
-					initial={{ height: 0, opacity: 0 }}
+					initial={ready ? { height: 0, opacity: 0 } : false}
 					animate={{
 						height: "auto",
 						opacity: 1,
 						transition: {
 							height: fold ?? { duration: 0.22, ease: ease.out },
-							opacity: { duration: duration.swap, ease: ease.out },
+							opacity: fade ?? { duration: duration.swap, ease: ease.out },
 						},
 					}}
 					exit={{
@@ -33,7 +35,7 @@ export function RateLimitBanner() {
 						opacity: 0,
 						transition: {
 							height: fold ?? { duration: duration.reveal, ease: ease.in },
-							opacity: { duration: 0.1, ease: ease.in },
+							opacity: fade ?? { duration: 0.1, ease: ease.in },
 						},
 					}}
 				>

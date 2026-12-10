@@ -9,10 +9,8 @@ import { library } from "#/features/library/store";
 import { player } from "#/features/player/engine";
 import { usePlayerHotkeys } from "#/features/player/hooks";
 import { useThemeHydration } from "#/features/theme/theme";
+import { loadMotionFeatures } from "#/lib/motion-policy";
 import { persistQueryCache } from "#/lib/query-persistence";
-
-const loadMotionFeatures = () =>
-	import("#/lib/motion-features").then((module) => module.default);
 
 /**
  * Wires features together once per app: browser-only state is hydrated after
@@ -69,7 +67,8 @@ export function AppProviders({
 	return (
 		<QueryClientProvider client={queryClient}>
 			{/* Strict: only the lightweight `m` components, never `motion`.
-			    Reduced motion keeps fades but drops movement and scaling. */}
+			    Reduced motion drops movement and scaling here; effects shorten
+			    their fades through useMotionPolicy. */}
 			<LazyMotion features={loadMotionFeatures} strict>
 				<MotionConfig reducedMotion="user">
 					<TooltipProvider delayDuration={400}>{children}</TooltipProvider>

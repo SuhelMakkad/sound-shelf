@@ -15,6 +15,7 @@ import { LibraryTracksSkeleton } from "#/features/library/components/library-ske
 import { notifyUnsaved } from "#/features/library/notify-unsaved";
 import { library, useLibrary } from "#/features/library/store";
 import { distance, spring, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import { cn } from "#/lib/utils";
 
 type LibraryTab = "liked" | "history";
@@ -169,10 +170,18 @@ function TabLink({
 }
 
 /** The list leaves with a short fade before the empty state rises in. */
-const LIST_EXIT = { opacity: 0, transition: transition.exit };
+function useListExit() {
+	const { reduced } = useMotionPolicy();
+
+	return {
+		opacity: 0,
+		transition: reduced ? transition.reducedFade : transition.exit,
+	};
+}
 
 function LikedTracks() {
 	const liked = useLibrary((state) => state.liked);
+	const listExit = useListExit();
 
 	return (
 		<AnimatePresence mode="wait" initial={false}>
@@ -190,7 +199,7 @@ function LikedTracks() {
 					/>
 				</FadeIn>
 			) : (
-				<m.section key="list" aria-label="Liked tracks" exit={LIST_EXIT}>
+				<m.section key="list" aria-label="Liked tracks" exit={listExit}>
 					<div className="mb-3 flex justify-end">
 						<PlayAllButton tracks={liked} context="Liked tracks" />
 					</div>
@@ -209,6 +218,7 @@ function LikedTracks() {
 function RecentlyPlayed() {
 	const history = useLibrary((state) => state.history);
 	const tracks = useMemo(() => history.map((entry) => entry.track), [history]);
+	const listExit = useListExit();
 
 	function clearHistory(event: MouseEvent<HTMLButtonElement>) {
 		const hadFocus = event.currentTarget === document.activeElement;
@@ -230,7 +240,7 @@ function RecentlyPlayed() {
 					/>
 				</FadeIn>
 			) : (
-				<m.section key="list" aria-label="Recently played" exit={LIST_EXIT}>
+				<m.section key="list" aria-label="Recently played" exit={listExit}>
 					<div className="mb-3 flex items-center justify-end gap-2">
 						<Button
 							variant="ghost"

@@ -225,6 +225,30 @@
  * turning, because they say that work is in progress. Press and hover
  * movement use Tailwind's motion-safe: variant instead.
  */
+/* Hero navigation to a track page (see hero-transition.ts): the named parts
+   travel to their place on the page while everything else cross-fades. */
+::view-transition-group(*) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--ease-smooth-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+/* Text changes size on the way: the old copy leaves early so the two never
+   blur together, and the new one settles in as it lands. */
+::view-transition-old(hero-title),
+::view-transition-old(hero-creator) {
+  animation-duration: 150ms;
+}
+
+::view-transition-new(hero-title),
+::view-transition-new(hero-creator) {
+  animation-duration: 300ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eq > span {
     animation: none;
@@ -237,7 +261,21 @@
 
   .row-enter {
     animation-name: row-fade-in;
+    animation-duration: 80ms;
     animation-delay: 0ms;
+  }
+
+  /* Sheets, menus and tooltips (tw-animate enter/exit): fade only, briefly. */
+  * {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-rotate: 0 !important;
+    --tw-animation-duration: 80ms !important;
   }
 }
 

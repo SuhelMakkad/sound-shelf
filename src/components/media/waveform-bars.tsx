@@ -1,6 +1,7 @@
 import * as m from "motion/react-m";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ease } from "#/lib/motion";
+import { ease, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import { cn } from "#/lib/utils";
 
 interface WaveformBarsProps {
@@ -112,6 +113,7 @@ export function WaveformBars({
 	// Real data replacing the placeholder grows out from the centre line.
 	// Data that was already cached shows at once.
 	const [startedEmpty] = useState(!hasData);
+	const { ready, reduced } = useMotionPolicy();
 
 	return (
 		<div ref={container} className={cn("relative h-16 w-full", className)}>
@@ -136,10 +138,16 @@ export function WaveformBars({
 					<m.g
 						key={hasData ? "data" : "placeholder"}
 						initial={
-							hasData && startedEmpty ? { scaleY: 0.3, opacity: 0.4 } : false
+							ready && hasData && startedEmpty
+								? { scaleY: 0.3, opacity: 0.4 }
+								: false
 						}
 						animate={{ scaleY: 1, opacity: 1 }}
-						transition={{ duration: 0.36, ease: ease.out }}
+						transition={
+							reduced
+								? transition.reducedFade
+								: { duration: 0.36, ease: ease.out }
+						}
 						style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
 					>
 						<path

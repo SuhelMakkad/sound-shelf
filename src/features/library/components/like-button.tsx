@@ -1,10 +1,11 @@
 import { Heart } from "lucide-react";
-import { type TargetAndTransition, useReducedMotion } from "motion/react";
+import type { TargetAndTransition } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { duration, ease } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import type { Audio } from "#/lib/openverse";
 import { displayTitle } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
@@ -43,7 +44,7 @@ export function LikeButton({
 }: LikeButtonProps) {
 	const liked = useIsLiked(track.id);
 	const title = displayTitle(track);
-	const reduceMotion = useReducedMotion();
+	const { ready, reduced } = useMotionPolicy();
 	// Each click that changes the like remounts the heart with a fresh pop.
 	// Only the heart that was clicked reacts; other copies just change fill.
 	const [pop, setPop] = useState<{ id: number; liked: boolean }>();
@@ -94,7 +95,7 @@ export function LikeButton({
 						liked && "fill-current",
 					)}
 				/>
-				{pop?.liked && !reduceMotion && (
+				{pop?.liked && ready && !reduced && (
 					<m.span
 						aria-hidden
 						className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-current"

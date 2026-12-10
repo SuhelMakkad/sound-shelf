@@ -5,8 +5,10 @@ import { type MouseEvent, useRef, useState } from "react";
 import { Artwork } from "#/components/media/artwork";
 import { ArtworkSwap, TextSwap } from "#/components/motion/swap";
 import { Button } from "#/components/ui/button";
+import { useHeroLink } from "#/features/audio/hero-transition";
 import { LikeButton } from "#/features/library/components/like-button";
 import { duration, ease } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import { displayCreator, displayTitle } from "#/lib/openverse";
 import { useCurrentTrack, usePlayerState } from "../hooks";
 import { NowPlayingSheet } from "./now-playing-sheet";
@@ -28,6 +30,8 @@ export function PlayerBar() {
 	const error = usePlayerState((state) => state.error);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const opener = useRef<HTMLElement | null>(null);
+	const { ready } = useMotionPolicy();
+	const heroLink = useHeroLink(track?.id ?? "");
 
 	// Remember which control opened the sheet so focus can return to it.
 	function openSheet(event: MouseEvent<HTMLElement>) {
@@ -52,8 +56,9 @@ export function PlayerBar() {
 			{/* Docks from below the first time something plays. Track changes
 			    swap only the artwork and text inside, never the controls. */}
 			<m.section
+				data-hero-source
 				aria-label="Audio player"
-				initial={{ y: "100%" }}
+				initial={ready ? { y: "100%" } : false}
 				animate={{ y: 0 }}
 				transition={{ duration: duration.dock, ease: ease.out }}
 				className="fixed inset-x-0 bottom-0 z-40 border-t bg-player pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-xl"
@@ -65,6 +70,7 @@ export function PlayerBar() {
 						<button
 							type="button"
 							onClick={openSheet}
+							data-hero="art"
 							aria-label="Open now playing"
 							className="shrink-0 rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-95 motion-safe:active:duration-75"
 						>
@@ -88,7 +94,9 @@ export function PlayerBar() {
 							<Link
 								to="/audio/$id"
 								params={{ id: track.id }}
-								className="hidden text-sm font-semibold underline-offset-2 hover:underline md:block"
+								data-hero="title"
+								className="hidden w-fit max-w-full text-sm font-semibold underline-offset-2 hover:underline md:block"
+								{...heroLink}
 							>
 								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
 							</Link>
@@ -101,7 +109,10 @@ export function PlayerBar() {
 									<TriangleAlert className="size-3 shrink-0" /> {error}
 								</p>
 							) : (
-								<p className="text-xs text-muted-foreground">
+								<p
+									data-hero="creator"
+									className="w-fit max-w-full text-xs text-muted-foreground"
+								>
 									<TextSwap id={track.id}>{displayCreator(track)}</TextSwap>
 								</p>
 							)}

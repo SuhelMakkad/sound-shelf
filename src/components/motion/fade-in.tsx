@@ -2,6 +2,7 @@ import type { HTMLMotionProps } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
 import { transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 
 /**
  * Whether `pending` has been true while this component was mounted. Content
@@ -25,11 +26,13 @@ interface FadeInProps extends HTMLMotionProps<"div"> {
 
 /** A region that fades in when it mounts. */
 export function FadeIn({ enabled = true, rise = 0, ...props }: FadeInProps) {
+	const { ready, reduced } = useMotionPolicy();
+
 	return (
 		<m.div
-			initial={enabled ? { opacity: 0, y: rise } : false}
+			initial={ready && enabled ? { opacity: 0, y: rise } : false}
 			animate={{ opacity: 1, y: 0 }}
-			transition={transition.reveal}
+			transition={reduced ? transition.reducedFade : transition.reveal}
 			{...props}
 		/>
 	);

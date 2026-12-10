@@ -43,7 +43,13 @@ export function PlayButton({
 				if (playback) player.toggle();
 				else player.playQueue(queue ?? [track], queue ? index : 0, { context });
 			}}
-			className={cn("rounded-full", className)}
+			className={cn(
+				"rounded-full",
+				// The icon sits inside a swap wrapper, which Button's icon-aware
+				// `has-[>svg]` padding cannot see; match it here.
+				withLabel && size === "lg" && "px-4",
+				className,
+			)}
 			{...props}
 		>
 			<IconSwap

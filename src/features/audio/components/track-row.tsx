@@ -18,6 +18,7 @@ import {
 	formatDurationMs,
 } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
+import { useHeroLink } from "../hero-transition";
 import { LicenseBadge } from "./license-badge";
 
 interface TrackRowProps {
@@ -44,7 +45,7 @@ function ArtworkButton({ track, index, queue, context }: TrackRowProps) {
 			}}
 			className="group/art relative size-12 shrink-0 overflow-hidden rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-95 motion-safe:active:duration-75"
 		>
-			<Artwork track={track} className="size-full" />
+			<Artwork data-hero="art" track={track} className="size-full rounded-lg" />
 
 			<span
 				data-current={playback !== null}
@@ -100,6 +101,7 @@ export const TrackRow = memo(function TrackRow({
 	const duration = formatDurationMs(track.duration);
 	const row = useRef<HTMLLIElement>(null);
 	const entering = enterIndex !== undefined;
+	const heroLink = useHeroLink(track.id);
 
 	const className = cn(
 		"group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent/60",
@@ -122,11 +124,15 @@ export const TrackRow = memo(function TrackRow({
 					to="/audio/$id"
 					params={{ id: track.id }}
 					className={cn(
-						"block truncate font-semibold underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none",
+						"block font-semibold underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none",
 						isCurrent && "text-primary",
 					)}
+					{...heroLink}
 				>
-					{displayTitle(track)}
+					{/* Fit to the text, so a hero morph scales words, not empty space. */}
+					<span data-hero="title" className="block w-fit max-w-full truncate">
+						{displayTitle(track)}
+					</span>
 				</Link>
 
 				<p className="truncate text-sm text-muted-foreground">
@@ -158,14 +164,20 @@ export const TrackRow = memo(function TrackRow({
 	// Only lists that animate removals pay for a motion element per row.
 	if (exit) {
 		return (
-			<m.li ref={row} className={className} style={style} exit={exit}>
+			<m.li
+				ref={row}
+				data-hero-source
+				className={className}
+				style={style}
+				exit={exit}
+			>
 				{content}
 			</m.li>
 		);
 	}
 
 	return (
-		<li ref={row} className={className} style={style}>
+		<li ref={row} data-hero-source className={className} style={style}>
 			{content}
 		</li>
 	);

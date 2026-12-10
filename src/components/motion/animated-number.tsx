@@ -1,7 +1,8 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useState } from "react";
-import { distance, duration, ease } from "#/lib/motion";
+import { distance, duration, ease, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import { cn } from "#/lib/utils";
 
 /**
@@ -17,6 +18,7 @@ export function AnimatedNumber({
 }) {
 	const [previous, setPrevious] = useState(value);
 	const [direction, setDirection] = useState<1 | -1>(1);
+	const { ready, reduced } = useMotionPolicy();
 
 	if (value !== previous) {
 		setDirection(value > previous ? 1 : -1);
@@ -39,15 +41,17 @@ export function AnimatedNumber({
 							center: {
 								opacity: 1,
 								y: 0,
-								transition: { duration: duration.swap, ease: ease.out },
+								transition: reduced
+									? transition.reducedFade
+									: { duration: duration.swap, ease: ease.out },
 							},
 							exit: (dir: number) => ({
 								opacity: 0,
 								y: -dir * distance.swap,
-								transition: { duration: duration.fast, ease: ease.in },
+								transition: reduced ? transition.reducedFade : transition.exit,
 							}),
 						}}
-						initial="enter"
+						initial={ready ? "enter" : false}
 						animate="center"
 						exit="exit"
 					>

@@ -1,10 +1,11 @@
 import { Play } from "lucide-react";
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { SkeletonText } from "#/components/feedback/skeleton-text";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { player } from "#/features/player/engine";
-import { duration, ease, stagger } from "#/lib/motion";
+import { duration, ease, stagger, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import type { Audio } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
 import { type RowExit, TrackRow } from "./track-row";
@@ -43,7 +44,7 @@ const ROW_EXIT: RowExit = {
 /** Reduced motion: a quick fade, then the list closes the gap at once. */
 const ROW_EXIT_REDUCED: RowExit = {
 	opacity: 0,
-	transition: { duration: 0.08 },
+	transition: transition.reducedFade,
 };
 
 export function TrackList({
@@ -54,9 +55,9 @@ export function TrackList({
 	animateRemovals = false,
 	onRowUnliked,
 }: TrackListProps) {
-	const reduceMotion = useReducedMotion();
+	const { reduced } = useMotionPolicy();
 	const exit = animateRemovals
-		? reduceMotion
+		? reduced
 			? ROW_EXIT_REDUCED
 			: ROW_EXIT
 		: undefined;

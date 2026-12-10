@@ -16,6 +16,8 @@ export const duration = {
 	dock: 0.32,
 	/** The like heart's pop. */
 	like: 0.28,
+	/** The longest fade when the user asked for reduced motion. */
+	reducedFade: 0.08,
 } as const;
 
 export const ease = {
@@ -42,6 +44,8 @@ export const spring = {
 export const transition = {
 	reveal: { duration: duration.reveal, ease: ease.out },
 	exit: { duration: duration.fast, ease: ease.in },
+	/** Replaces any fade under reduced motion. */
+	reducedFade: { duration: duration.reducedFade, ease: "linear" },
 } satisfies Record<string, Transition>;
 
 /** How many appended rows get an entrance, and the offset between them. */

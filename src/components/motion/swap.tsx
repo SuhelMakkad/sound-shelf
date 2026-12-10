@@ -1,7 +1,8 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import type { ReactNode } from "react";
-import { distance, duration, ease } from "#/lib/motion";
+import { distance, duration, ease, transition } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import { cn } from "#/lib/utils";
 
 interface SwapProps {
@@ -19,22 +20,26 @@ const STACK = "grid *:[grid-area:1/1]";
  * scale lives on an HTML wrapper, so the SVG inside stays crisp.
  */
 export function IconSwap({ id, children, className }: SwapProps) {
+	const { ready, reduced } = useMotionPolicy();
+
 	return (
 		<span className={cn(STACK, "place-items-center", className)}>
 			<AnimatePresence initial={false}>
 				<m.span
 					key={id}
 					className="flex items-center justify-center"
-					initial={{ opacity: 0, scale: 0.6 }}
+					initial={ready ? { opacity: 0, scale: 0.6 } : false}
 					animate={{
 						opacity: 1,
 						scale: 1,
-						transition: { duration: duration.swap, ease: ease.out },
+						transition: reduced
+							? transition.reducedFade
+							: { duration: duration.swap, ease: ease.out },
 					}}
 					exit={{
 						opacity: 0,
 						scale: 0.6,
-						transition: { duration: duration.fast, ease: ease.in },
+						transition: reduced ? transition.reducedFade : transition.exit,
 					}}
 				>
 					{children}
@@ -49,20 +54,20 @@ export function IconSwap({ id, children, className }: SwapProps) {
  * it is covered, so the slot never flashes empty between tracks.
  */
 export function ArtworkSwap({ id, children, className }: SwapProps) {
+	const { ready, reduced } = useMotionPolicy();
+	const fadeIn = reduced ? transition.reducedFade : transition.reveal;
+
 	return (
 		<span className={cn(STACK, className)}>
 			<AnimatePresence initial={false}>
 				<m.span
 					key={id}
 					className="grid"
-					initial={{ opacity: 0 }}
-					animate={{
-						opacity: 1,
-						transition: { duration: duration.reveal, ease: ease.out },
-					}}
+					initial={ready ? { opacity: 0 } : false}
+					animate={{ opacity: 1, transition: fadeIn }}
 					exit={{
 						opacity: 0,
-						transition: { duration: 0, delay: duration.reveal },
+						transition: { duration: 0, delay: fadeIn.duration },
 					}}
 				>
 					{children}
@@ -77,13 +82,15 @@ export function ArtworkSwap({ id, children, className }: SwapProps) {
  * two different strings never overlap. Truncates like `truncate`.
  */
 export function TextSwap({ id, children, className }: SwapProps) {
+	const { ready, reduced } = useMotionPolicy();
+
 	return (
 		<m.span
 			key={id}
 			className={cn("block truncate", className)}
-			initial={{ opacity: 0, y: distance.swap }}
+			initial={ready ? { opacity: 0, y: distance.swap } : false}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: duration.reveal, ease: ease.out }}
+			transition={reduced ? transition.reducedFade : transition.reveal}
 		>
 			{children}
 		</m.span>

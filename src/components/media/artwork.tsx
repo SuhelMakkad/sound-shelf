@@ -29,6 +29,10 @@ interface ArtworkProps {
 		Partial<Pick<Audio, "mature" | "unstable__sensitivity">>;
 	className?: string;
 	iconClassName?: string;
+	/** Above-the-fold artwork loads at once instead of lazily. */
+	loading?: "eager" | "lazy";
+	/** Marks the artwork as a hero part; see hero-transition.ts. */
+	"data-hero"?: string;
 }
 
 /**
@@ -36,7 +40,13 @@ interface ArtworkProps {
  * they get a gradient generated from the track id: stable and distinct.
  * Tracks flagged as sensitive get the gradient too, never their image.
  */
-export function Artwork({ track, className, iconClassName }: ArtworkProps) {
+export function Artwork({
+	track,
+	className,
+	iconClassName,
+	loading = "lazy",
+	"data-hero": hero,
+}: ArtworkProps) {
 	// Remember which URL failed, so a persistent artwork slot (the player)
 	// still tries the next track's image.
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -45,6 +55,7 @@ export function Artwork({ track, className, iconClassName }: ArtworkProps) {
 
 	return (
 		<div
+			data-hero={hero}
 			className={cn(
 				"relative aspect-square shrink-0 overflow-hidden bg-muted",
 				className,
@@ -57,7 +68,7 @@ export function Artwork({ track, className, iconClassName }: ArtworkProps) {
 				<img
 					src={src}
 					alt=""
-					loading="lazy"
+					loading={loading}
 					decoding="async"
 					onError={() => setFailedSrc(src)}
 					className="size-full object-cover"
