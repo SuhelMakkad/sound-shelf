@@ -94,10 +94,36 @@ describe("trackDescription", () => {
 		];
 
 		for (const track of tracks) {
-			const [description] = metaValue(trackHead(track).meta, "description");
+			const description = String(
+				metaValue(trackHead(track).meta, "description")[0],
+			);
+			const sentence = licenseSentence(track);
 
-			expect(description).toContain(licenseSentence(track));
+			// Whole, and where it belongs: first, or right after the track.
+			expect(
+				description.startsWith(sentence) ||
+					description.includes(`from Jamendo. ${sentence}`),
+			).toBe(true);
 		}
+	});
+
+	it("does not take a license quoted in the title for the track's own", () => {
+		const license = { license: "by-nc", license_version: "4.0" };
+		const sentence = licenseSentence(makeTrack(license));
+		const track = makeTrack({
+			...license,
+			title: `Not ${sentence}`,
+			creator: null,
+			category: null,
+			duration: null,
+			source: "freesound",
+		});
+
+		const description = String(
+			metaValue(trackHead(track).meta, "description")[0],
+		);
+
+		expect(description.startsWith(`${sentence}.`)).toBe(true);
 	});
 
 	it("promises nothing about reuse when the license itself would be clipped", () => {

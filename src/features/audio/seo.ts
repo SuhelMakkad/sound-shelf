@@ -90,31 +90,44 @@ function byCreator(track: Audio) {
 	return track.creator?.trim() ? ` by ${displayCreator(track)}` : "";
 }
 
+/** Collapses runs of whitespace, as `clipDescription` does. */
+function tidy(text: string) {
+	return text.replace(/\s+/g, " ").trim();
+}
+
 /**
  * What the track is and what its license allows. Search engines show about
  * DESCRIPTION_LIMIT characters, and a clip must never keep a license's
  * permission while dropping a restriction after it. So the license sentence
  * goes first when the track's name leaves it no room, and when even that
  * would be clipped, the description promises nothing about reuse.
+ *
+ * Each order is checked by clipping it and finding the whole license
+ * sentence where it was put: a title that quotes a license elsewhere in the
+ * text must not pass for it.
  */
 export function trackDescription(track: Audio) {
 	const length = spokenLength(track.duration);
 	const kind = length ? `${length} ${kindOf(track)}` : kindOf(track);
 	const tags = uniqueTagNames(track, 5);
 
-	const about = `Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}.`;
-	const license = licenseSentence(track);
-	const tagList = tags.length ? `Tags: ${tags.join(", ")}.` : "";
+	const about = tidy(
+		`Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}.`,
+	);
+	const license = `${tidy(licenseSentence(track))}.`;
+	const tagList = tags.length ? tidy(`Tags: ${tags.join(", ")}.`) : "";
 
 	const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
-	const keepsLicense = (text: string) =>
-		clipDescription(text).includes(license);
 
-	const natural = join(about, `${license}.`, tagList);
-	if (keepsLicense(natural)) return natural;
+	// The clip drops a final full stop, so the sentence is matched without it.
+	const keepsLicense = (before: string, text: string) =>
+		clipDescription(text).startsWith(before + license.slice(0, -1));
 
-	const licenseFirst = join(`${license}.`, about, tagList);
-	if (keepsLicense(licenseFirst)) return licenseFirst;
+	const natural = join(about, license, tagList);
+	if (keepsLicense(`${about} `, natural)) return natural;
+
+	const licenseFirst = join(license, about, tagList);
+	if (keepsLicense("", licenseFirst)) return licenseFirst;
 
 	return join("Check the license before reuse.", about, tagList);
 }

@@ -151,10 +151,18 @@ jobs:
             curl -fsS "${retry[@]}" -o /dev/null -w '%header{x-robots-tag}' "$PRODUCTION_URL$1"
           }
 
-          # A noindex or none directive, alone or after a crawler's name
-          # ("googlebot: none"), but not max-image-preview:none.
+          # True when an X-Robots-Tag value keeps the page out of the index:
+          # a noindex or none directive, alone or after a crawler's name
+          # ("googlebot: none"). max-image-preview, max-snippet and the other
+          # limits take values ("max-image-preview: none"), not crawler names.
           excludes_indexing() {
-            grep -qiE '(^|,|:[[:space:]])[[:space:]]*(noindex|none)[[:space:]]*(,|$)' <<<"$1"
+            awk -v RS=',' '
+              { directive = tolower($0); gsub(/[ \t\r\n]/, "", directive) }
+              directive ~ /^(max-[a-z-]+|unavailable_after):/ { next }
+              { sub(/^[^:]*:/, "", directive) }
+              directive == "noindex" || directive == "none" { found = 1 }
+              END { exit !found }
+            ' <<<"$1"
           }
 
           search_robots="$(robots_header "/search?q=rain")"

@@ -134,10 +134,17 @@ describe("shellLocalFiles", () => {
 	it("decodes the site's addresses, and reads meta text as text", () => {
 		const head = headWith(
 			'<link rel="apple-touch-icon" href="/icons/touch%20icon.png"/>',
+			'<link rel="icon" href="//soundshelf.hostleaf.cloud/favicon.ico"/>',
+			'<link rel="icon" href="//cdn.example.org/icon.png"/>',
 			'<link rel="icon" href="data:image/png;base64,AAAA"/>',
 			'<meta name="application-name" content="Sound Shelf"/>',
+			'<meta property="og:image" content="//soundshelf.hostleaf.cloud/card.jpg"/>',
 		);
 
-		expect(shellLocalFiles(head, SITE)).toEqual(["icons/touch icon.png"]);
+		expect(shellLocalFiles(head, SITE)).toEqual([
+			"card.jpg",
+			"favicon.ico",
+			"icons/touch icon.png",
+		]);
 	});
 });

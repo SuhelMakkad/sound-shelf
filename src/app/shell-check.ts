@@ -197,18 +197,20 @@ export function shellLocalFiles(html: string, siteUrl: string) {
 	const local = (url: URL) =>
 		url.origin === site.origin ? decodeURIComponent(url.pathname) : null;
 
-	// Only the site's own addresses count: meta content is mostly text, and
-	// findShellHeadProblem rejects relative links.
-	const paths = [
+	// A link's href is an address (findShellHeadProblem rejects relative
+	// ones); meta content is text unless it starts like one.
+	const addresses = [
 		...openingTags(head, "link").map((link) => attribute(link, "href")),
-		...openingTags(head, "meta").map((meta) => attribute(meta, "content")),
-	].map((value = "") => {
-		const isAddress =
-			value.startsWith(`${siteUrl}/`) ||
-			(value.startsWith("/") && !value.startsWith("//"));
+		...openingTags(head, "meta")
+			.map((meta) => attribute(meta, "content"))
+			.filter(
+				(value) => value?.startsWith(`${siteUrl}/`) || value?.startsWith("/"),
+			),
+	];
 
-		return isAddress ? local(new URL(value, site)) : null;
-	});
+	const paths = addresses.map((value) =>
+		value && URL.canParse(value, site) ? local(new URL(value, site)) : null,
+	);
 
 	for (const path of paths) {
 		if (path && path !== "/" && !path.startsWith("/assets/")) {
