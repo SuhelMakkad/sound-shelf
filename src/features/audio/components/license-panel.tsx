@@ -2,6 +2,7 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
+import { trackEvent, trackParams } from "#/lib/analytics";
 import {
 	type Audio,
 	attributionText,
@@ -22,6 +23,7 @@ export function CopyAttributionButton({
 		try {
 			await navigator.clipboard.writeText(attributionText(track));
 			setCopied(true);
+			trackEvent("copy_attribution", trackParams(track));
 			toast.success("Attribution copied", {
 				description: "Paste it wherever you use this audio.",
 			});

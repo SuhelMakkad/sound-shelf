@@ -1,6 +1,7 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { type ReactNode, useEffect } from "react";
+import { startPlayerAnalytics, startRateLimitAnalytics } from "#/app/analytics";
 import { useAppScrollKeys } from "#/app/app-scroll";
 import { syncHistoryMarker } from "#/app/shell-markers";
 import { TooltipProvider } from "#/components/ui/tooltip";
@@ -31,6 +32,8 @@ function useAppBootstrap(queryClient: QueryClient) {
 
 	useEffect(() => library.hydrate(), []);
 	useEffect(() => syncHistoryMarker(), []);
+	useEffect(() => startPlayerAnalytics(), []);
+	useEffect(() => startRateLimitAnalytics(), []);
 
 	useEffect(() => {
 		player.hydrate();

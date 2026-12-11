@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { Artwork } from "#/components/media/artwork";
 import { PlayButton } from "#/features/player/components/play-button";
 import { useTrackPlayback } from "#/features/player/hooks";
+import { listName } from "#/lib/analytics";
 import { type Audio, displayCreator, displayTitle } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
-import { useHeroLink } from "../hero-transition";
+import { useTrackLink } from "../track-link";
 
 interface TrackCardProps {
 	track: Audio;
@@ -15,7 +16,7 @@ interface TrackCardProps {
 
 export function TrackCard({ track, index, queue, context }: TrackCardProps) {
 	const isCurrent = useTrackPlayback(track.id) !== null;
-	const heroLink = useHeroLink(track.id);
+	const trackLink = useTrackLink(track.id, listName(context));
 
 	return (
 		<article data-hero-source className="group/card w-36 shrink-0 sm:w-44">
@@ -25,7 +26,7 @@ export function TrackCard({ track, index, queue, context }: TrackCardProps) {
 					params={{ id: track.id }}
 					tabIndex={-1}
 					aria-hidden
-					{...heroLink}
+					{...trackLink}
 				>
 					<Artwork
 						data-hero="art"
@@ -56,7 +57,7 @@ export function TrackCard({ track, index, queue, context }: TrackCardProps) {
 					"mt-2.5 block text-sm font-semibold underline-offset-2 hover:underline",
 					isCurrent && "text-primary",
 				)}
-				{...heroLink}
+				{...trackLink}
 			>
 				{/* Fit to the text, so a hero morph scales words, not empty space. */}
 				<span data-hero="title" className="block w-fit max-w-full truncate">

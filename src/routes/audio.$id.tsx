@@ -25,6 +25,7 @@ import { useHeroTarget } from "#/features/audio/hero-transition";
 import { audioQueries } from "#/features/audio/queries";
 import { LikeButton } from "#/features/library/components/like-button";
 import { PlayButton } from "#/features/player/components/play-button";
+import { trackEvent, trackParams } from "#/lib/analytics";
 import {
 	type Audio,
 	displayCreator,
@@ -252,6 +253,12 @@ function TrackHeader({
 							href={track.foreign_landing_url}
 							target="_blank"
 							rel="noreferrer"
+							onClick={(event) =>
+								trackEvent("download_click", {
+									...trackParams(track),
+									link_domain: event.currentTarget.hostname,
+								})
+							}
 						>
 							Download at {displaySource(track.source)} <ExternalLink />
 						</a>

@@ -4,6 +4,7 @@ import * as m from "motion/react-m";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
+import { trackEvent, trackParams } from "#/lib/analytics";
 import { duration, ease } from "#/lib/motion";
 import { useMotionPolicy } from "#/lib/motion-policy";
 import type { Audio } from "#/lib/openverse";
@@ -68,6 +69,7 @@ export function LikeButton({
 						liked: !liked,
 					}));
 					onToggled?.(!liked);
+					trackEvent(liked ? "unlike_track" : "like_track", trackParams(track));
 				}
 
 				if (result === "full") {

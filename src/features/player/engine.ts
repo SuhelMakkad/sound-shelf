@@ -27,7 +27,43 @@ const VOLUME_STORAGE_KEY = "sound-shelf:volume";
 const RESTART_THRESHOLD_SECONDS = 3;
 const REPEAT_ORDER: RepeatMode[] = ["off", "all", "one"];
 
-type TrackStartListener = (track: Audio) => void;
+/**
+ * Why a track started: the user's pick, a skip, the queue moving on, a
+ * retry after an error, or the user playing an ended track again.
+ */
+export type TrackStartReason =
+	| "select"
+	| "next"
+	| "previous"
+	| "jump"
+	| "auto"
+	| "retry"
+	| "replay";
+
+/** Where a track that started playing sits, and how it got there. */
+export interface TrackStart {
+	reason: TrackStartReason;
+	/** Its position in the queue, from 0. */
+	index: number;
+	queueLength: number;
+	context: string | null;
+	/** Identifies this listen in heard reports. */
+	listen: number;
+}
+
+type TrackStartListener = (track: Audio, start: TrackStart) => void;
+
+/** How much of a listen (one start of a track) has been heard so far. */
+export interface HeardReport {
+	/** The listen, as its start announced it. */
+	listen: number;
+	/** Seconds of the track heard, each part counted once. */
+	heard: number;
+	/** The track's length in seconds. */
+	duration: number;
+}
+
+type HeardListener = (report: HeardReport) => void;
 
 /** Fetches fresh metadata for a track whose media URL failed. */
 type TrackResolver = (track: Audio) => Promise<Audio>;
@@ -37,6 +73,7 @@ let frame = 0;
 /** Increments on every load so stale async results can be ignored. */
 let loadToken = 0;
 let startedToken = -1;
+let loadReason: TrackStartReason = "select";
 let refreshedToken = -1;
 let resolveTrack: TrackResolver | null = null;
 /** Where to start the next loaded track, as a fraction of its duration. */
@@ -47,6 +84,13 @@ let pendingSeekFraction: number | null = null;
  */
 let playIntent = false;
 const trackStartListeners = new Set<TrackStartListener>();
+const heardListeners = new Set<HeardListener>();
+/** What the current listen played from sources replaced by URL recovery. */
+let earlierPlayed: [start: number, end: number][] = [];
+/** The current listen's heard seconds as last reported. */
+let reportedHeard = 0;
+/** The track the current listen is of, whatever the queue holds by now. */
+let listenTrack: Audio | null = null;
 
 const setPlayer = (patch: Partial<PlayerState>) =>
 	patchState(playerStore, patch);
@@ -142,6 +186,61 @@ function stopTicking() {
 	syncProgress();
 }
 
+/* ------------------------------- Listening ------------------------------- */
+
+type Range = [start: number, end: number];
+
+function rangesOf(played: TimeRanges) {
+	const ranges: Range[] = [];
+	for (let i = 0; i < played.length; i += 1)
+		ranges.push([played.start(i), played.end(i)]);
+
+	return ranges;
+}
+
+/** Seconds the ranges cover together, overlaps counted once. */
+function coveredSeconds(ranges: Range[]) {
+	const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+	let total = 0;
+	let reached = Number.NEGATIVE_INFINITY;
+
+	for (const [from, to] of sorted) {
+		if (to <= reached) continue;
+
+		total += to - Math.max(from, reached);
+		reached = to;
+	}
+
+	return total;
+}
+
+/** The listen's length: the element's, else its own track's metadata. */
+function listenDuration(audio: HTMLAudioElement) {
+	if (Number.isFinite(audio.duration) && audio.duration > 0)
+		return audio.duration;
+
+	return listenTrack?.duration ? listenTrack.duration / 1000 : 0;
+}
+
+/**
+ * Reports how much of the current listen has been heard so far: the media
+ * the element reached by playing (its `played` ranges, which a seek or a
+ * loop back never extends), so the order and timing of media events do not
+ * matter. Nothing is reported before the listen's start is announced, and
+ * nothing is lost by waiting: the element keeps the ranges.
+ */
+function reportHeard(audio: HTMLAudioElement) {
+	if (startedToken !== loadToken) return;
+
+	const heard = coveredSeconds([...earlierPlayed, ...rangesOf(audio.played)]);
+	if (heard <= reportedHeard) return;
+
+	reportedHeard = heard;
+
+	const report = { listen: loadToken, heard, duration: listenDuration(audio) };
+	for (const listener of heardListeners) listener(report);
+}
+
 /* --------------------------------- Errors -------------------------------- */
 
 function describeMediaError(audio: HTMLAudioElement) {
@@ -198,6 +297,10 @@ function recoverFromMediaError(audio: HTMLAudioElement) {
 			// The refreshed record may differ (title, artwork, sensitivity).
 			updateMediaMetadata(fresh);
 
+			// A new source starts its `played` ranges afresh.
+			reportHeard(audio);
+			earlierPlayed = [...earlierPlayed, ...rangesOf(audio.played)];
+			listenTrack = fresh;
 			audio.src = fresh.url;
 
 			if (playIntent) playElement(audio, token);
@@ -221,11 +324,23 @@ function attachListeners(audio: HTMLAudioElement) {
 		startTicking();
 		updatePositionState();
 
-		const track = currentTrack();
+		const { queue, index, context } = playerStore.get();
+		const track = queue[index];
+
 		if (track && startedToken !== loadToken) {
 			startedToken = loadToken;
-			for (const listener of trackStartListeners) listener(track);
+
+			const start = {
+				reason: loadReason,
+				index,
+				queueLength: queue.length,
+				context,
+				listen: loadToken,
+			};
+			for (const listener of trackStartListeners) listener(track, start);
 		}
+
+		reportHeard(audio);
 	});
 
 	audio.addEventListener("waiting", () => {
@@ -234,6 +349,7 @@ function attachListeners(audio: HTMLAudioElement) {
 
 	audio.addEventListener("pause", () => {
 		stopTicking();
+		reportHeard(audio);
 		updatePositionState();
 
 		// Only an active track pauses: the event also fires, late, after
@@ -245,11 +361,12 @@ function attachListeners(audio: HTMLAudioElement) {
 
 	audio.addEventListener("ended", () => {
 		stopTicking();
+		reportHeard(audio);
 
 		// Repeat-one uses the element's `loop`, so `ended` means "advance".
 		const { index, queue, repeat } = playerStore.get();
-		if (index < queue.length - 1) loadIndex(index + 1);
-		else if (repeat === "all") loadIndex(0);
+		if (index < queue.length - 1) loadIndex(index + 1, "auto");
+		else if (repeat === "all") loadIndex(0, "auto");
 		else {
 			playIntent = false;
 			setPlayer({ status: "ended" });
@@ -260,6 +377,8 @@ function attachListeners(audio: HTMLAudioElement) {
 		// Clearing `src` can fire an error with no source; that is not a failure.
 		if (!audio.getAttribute("src")) return;
 
+		// Recovery may end in failure: what played so far is heard either way.
+		reportHeard(audio);
 		recoverFromMediaError(audio);
 	});
 
@@ -280,6 +399,8 @@ function attachListeners(audio: HTMLAudioElement) {
 		updatePositionState();
 	});
 	audio.addEventListener("progress", syncProgress);
+	// Unlike animation frames, `timeupdate` keeps coming in background tabs.
+	audio.addEventListener("timeupdate", () => reportHeard(audio));
 	audio.addEventListener("ratechange", updatePositionState);
 	audio.addEventListener("seeked", () => {
 		syncProgress();
@@ -329,12 +450,23 @@ function playElement(audio: HTMLAudioElement, token: number) {
 	});
 }
 
-function loadIndex(index: number, startAtFraction: number | null = null) {
+function loadIndex(
+	index: number,
+	reason: TrackStartReason,
+	startAtFraction: number | null = null,
+) {
 	const track = playerStore.get().queue[index];
 	if (!track) return;
 
+	// The listen being replaced reports its last stretch first.
 	const audio = getElement();
+	reportHeard(audio);
+
 	loadToken += 1;
+	loadReason = reason;
+	earlierPlayed = [];
+	reportedHeard = 0;
+	listenTrack = track;
 	pendingSeekFraction = startAtFraction;
 	playIntent = true;
 
@@ -457,7 +589,7 @@ export const player = {
 		if (playable.length === 0) return;
 
 		setPlayer({ queue: playable, context: options.context ?? null });
-		loadIndex(Math.max(0, index), options.startAtFraction ?? null);
+		loadIndex(Math.max(0, index), "select", options.startAtFraction ?? null);
 	},
 
 	/** Plays a single track on its own. */
@@ -471,7 +603,15 @@ export const player = {
 
 		const audio = getElement();
 		if (status === "error" || !audio.getAttribute("src")) {
-			loadIndex(index);
+			loadIndex(index, "retry");
+
+			return;
+		}
+
+		// Playing an ended track again is a new listen: reloading it starts
+		// fresh `played` ranges to measure that listen by.
+		if (status === "ended") {
+			loadIndex(index, "replay");
 
 			return;
 		}
@@ -481,8 +621,6 @@ export const player = {
 		// Already playing or buffering: a repeated Play (e.g. from the lock
 		// screen) gets no new `playing` event, so it must change nothing.
 		if (!audio.paused) return;
-
-		if (status === "ended") audio.currentTime = 0;
 
 		setPlayer({ status: "loading" });
 		playElement(audio, loadToken);
@@ -508,8 +646,8 @@ export const player = {
 	next() {
 		const { index, queue, repeat } = playerStore.get();
 
-		if (index < queue.length - 1) loadIndex(index + 1);
-		else if (repeat === "all" && queue.length > 0) loadIndex(0);
+		if (index < queue.length - 1) loadIndex(index + 1, "next");
+		else if (repeat === "all" && queue.length > 0) loadIndex(0, "next");
 	},
 
 	previous() {
@@ -517,13 +655,14 @@ export const player = {
 
 		if (element && element.currentTime > RESTART_THRESHOLD_SECONDS)
 			player.seek(0);
-		else if (index > 0) loadIndex(index - 1);
-		else if (repeat === "all" && queue.length > 1) loadIndex(queue.length - 1);
+		else if (index > 0) loadIndex(index - 1, "previous");
+		else if (repeat === "all" && queue.length > 1)
+			loadIndex(queue.length - 1, "previous");
 		else player.seek(0);
 	},
 
 	jumpTo(index: number) {
-		loadIndex(index);
+		loadIndex(index, "jump");
 	},
 
 	seek(seconds: number) {
@@ -583,6 +722,8 @@ export const player = {
 
 	/** Stops playback and clears the queue. */
 	stop() {
+		if (element) reportHeard(element);
+
 		loadToken += 1;
 		pendingSeekFraction = null;
 		playIntent = false;
@@ -605,12 +746,29 @@ export const player = {
 		progressStore.setState(() => INITIAL_PROGRESS_STATE);
 	},
 
-	/** Notifies once per load when a track actually starts playing. */
+	/**
+	 * Notifies when a track actually starts playing, with its place in the
+	 * queue and why it started: once per load, and again when an ended track
+	 * is played again.
+	 */
 	onTrackStart(listener: TrackStartListener) {
 		trackStartListeners.add(listener);
 
 		return () => {
 			trackStartListeners.delete(listener);
+		};
+	},
+
+	/**
+	 * Reports how much of the current listen has been heard as it grows: the
+	 * parts of the track reached by playing it, each counted once, so a seek
+	 * ahead, a replayed section or a repeat-one loop adds nothing.
+	 */
+	onHeard(listener: HeardListener) {
+		heardListeners.add(listener);
+
+		return () => {
+			heardListeners.delete(listener);
 		};
 	},
 
