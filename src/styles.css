@@ -3,58 +3,53 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Light: warm paper with a burnt-orange accent. */
 :root {
-  --background: oklch(0.975 0.004 85);
-  --foreground: oklch(0.2 0.01 60);
-  --card: oklch(1 0 0);
+  --background: #f8f7f4;
+  --foreground: #1b1917;
+  --card: #fff;
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #fff;
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.55 0.19 40);
-  --primary-foreground: oklch(0.99 0.005 60);
-  --secondary: oklch(0.94 0.006 80);
+  --primary: #b63709;
+  --primary-foreground: #fff;
+  --secondary: #edeae5;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.945 0.006 80);
-  --muted-foreground: oklch(0.5 0.012 60);
-  --accent: oklch(0.93 0.008 80);
+  --muted: #efede9;
+  --muted-foreground: #65605c;
+  --accent: #eae6e1;
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.2 0.01 60 / 0.1);
-  --input: oklch(0.2 0.01 60 / 0.14);
-  --ring: oklch(0.55 0.19 40 / 0.6);
+  --destructive: #ba263e;
+  --border: rgb(44 30 19 / 11%);
+  --input: rgb(44 30 19 / 17%);
+  --ring: #c34313;
   --radius: 0.75rem;
-
-  --player-bg: oklch(1 0 0 / 0.86);
-  --header-bg: oklch(0.975 0.004 85 / 0.8);
-  --glow: oklch(0.55 0.19 40 / 0.12);
+  --player-bg: rgb(255 255 255 / 94%);
+  --header-bg: rgb(248 247 244 / 90%);
+  --glow: rgb(242 96 26 / 10%);
   --player-height: 5.25rem;
 }
 
-/* Dark (default): near-black with a warm tint and a glowing ember accent. */
 .dark {
-  --background: oklch(0.155 0.006 60);
-  --foreground: oklch(0.96 0.005 80);
-  --card: oklch(0.195 0.007 60);
-  --card-foreground: var(--foreground);
-  --popover: oklch(0.21 0.008 60);
-  --popover-foreground: var(--foreground);
-  --primary: oklch(0.74 0.17 45);
-  --primary-foreground: oklch(0.18 0.03 45);
-  --secondary: oklch(0.24 0.008 60);
-  --secondary-foreground: var(--foreground);
-  --muted: oklch(0.23 0.007 60);
-  --muted-foreground: oklch(0.7 0.01 70);
-  --accent: oklch(0.26 0.009 60);
-  --accent-foreground: var(--foreground);
-  --destructive: oklch(0.66 0.2 25);
-  --border: oklch(1 0 0 / 0.08);
-  --input: oklch(1 0 0 / 0.12);
-  --ring: oklch(0.74 0.17 45 / 0.6);
+  --primary: #ff713d;
+  --primary-foreground: #1d1009;
+  --ring: var(--primary);
+}
 
-  --player-bg: oklch(0.18 0.007 60 / 0.88);
-  --header-bg: oklch(0.155 0.006 60 / 0.78);
-  --glow: oklch(0.74 0.17 45 / 0.12);
+.dark {
+  --background: #101010;
+  --foreground: #faf9f7;
+  --card: #1b1b1b;
+  --popover: #222221;
+  --secondary: #282726;
+  --muted: #232322;
+  --muted-foreground: #b5b2ae;
+  --accent: #302e2d;
+  --destructive: #ff8b98;
+  --border: rgb(255 249 240 / 10%);
+  --input: rgb(255 249 240 / 16%);
+  --player-bg: rgb(27 27 27 / 94%);
+  --header-bg: rgb(16 16 16 / 89%);
+  --glow: rgb(251 100 39 / 12%);
 }
 
 @theme inline {

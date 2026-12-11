@@ -51,7 +51,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			},
 			...siteHeadMeta(),
 			...(typeof window === "undefined" ? shellSeoMeta() : []),
-			{ name: "theme-color", content: "#1d1a17" },
+			{ name: "theme-color", content: "#101010" },
 		],
 		links: [
 			{ rel: "preconnect", href: "https://fonts.googleapis.com" },

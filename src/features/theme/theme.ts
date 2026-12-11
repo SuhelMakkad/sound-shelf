@@ -15,7 +15,7 @@ interface ThemeState {
 // Dark-first: the shell is prerendered dark and the inline script below
 // corrects it before first paint.
 export const themeStore = createStore<ThemeState>({
-	mode: "system",
+	mode: "dark",
 	resolved: "dark",
 });
 
@@ -23,15 +23,15 @@ export const themeStore = createStore<ThemeState>({
  * Runs before React in <head> so the first paint already has the right theme.
  * Keep it in sync with `resolveTheme` and `applyTheme`.
  */
-export const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('${STORAGE_KEY}');if(m!=='light'&&m!=='dark')m='system';var d=m==='dark'||(m==='system'&&matchMedia('${DARK_QUERY}').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('${STORAGE_KEY}');if(m!=='light'&&m!=='system')m='dark';var d=m==='dark'||(m==='system'&&matchMedia('${DARK_QUERY}').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 function readMode(): ThemeMode {
 	try {
 		const stored = window.localStorage.getItem(STORAGE_KEY);
 
-		return stored === "light" || stored === "dark" ? stored : "system";
+		return stored === "light" || stored === "system" ? stored : "dark";
 	} catch {
-		return "system";
+		return "dark";
 	}
 }
 
@@ -55,8 +55,7 @@ export function setThemeMode(mode: ThemeMode) {
 	applyTheme(resolved);
 
 	try {
-		if (mode === "system") window.localStorage.removeItem(STORAGE_KEY);
-		else window.localStorage.setItem(STORAGE_KEY, mode);
+		window.localStorage.setItem(STORAGE_KEY, mode);
 	} catch {
 		// Storage disabled; the choice still applies for this visit.
 	}

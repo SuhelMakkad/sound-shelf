@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#1d1a17",
-  "theme_color": "#1d1a17",
+  "background_color": "#101010",
+  "theme_color": "#101010",
   "categories": ["music", "entertainment"],
   "icons": [
     { "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any" },

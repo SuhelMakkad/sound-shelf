@@ -24,12 +24,12 @@ export function ThemeMenu() {
 				<Button
 					variant="ghost"
 					size="icon"
-					className="rounded-full"
+					className="rounded-full sm:size-10 sm:border sm:border-input sm:bg-card/70"
 					aria-label="Change theme"
 				>
 					{/* Picked by CSS: the prerendered shell cannot know the theme. */}
-					<Sun className="dark:hidden" />
-					<Moon className="hidden dark:block" />
+					<Sun className="hidden size-[1.15rem] dark:block" />
+					<Moon className="size-[1.15rem] dark:hidden" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
@@ -38,7 +38,11 @@ export function ThemeMenu() {
 					onValueChange={(value) => setThemeMode(value as ThemeMode)}
 				>
 					{OPTIONS.map(({ value, label, icon: OptionIcon }) => (
-						<DropdownMenuRadioItem key={value} value={value}>
+						<DropdownMenuRadioItem
+							key={value}
+							value={value}
+							indicatorPosition="end"
+						>
 							<OptionIcon className="size-4" /> {label}
 						</DropdownMenuRadioItem>
 					))}
