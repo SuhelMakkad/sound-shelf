@@ -333,6 +333,13 @@
     min-width: 0;
   }
 
+  .topic-card {
+    aspect-ratio: 1.54;
+    padding: clamp(0.875rem, 1.3vw, 1.25rem);
+    font-size: clamp(1rem, 1.32vw, 1.25rem);
+    line-height: 1.2;
+  }
+
   @media (max-width: 75rem) {
     .shelf-row { --count: 5; }
   }
@@ -347,10 +354,12 @@
 
   @media (max-width: 44rem) {
     .shelf-row { --count: 2.65; }
+    .topic-card { aspect-ratio: 1.28; padding: 0.75rem; }
   }
 
   @media (max-width: 34rem) {
     .shelf-row { --count: 2.1; }
+    .topic-card { font-size: 0.9375rem; }
   }
 
   @media (max-width: 24rem) {

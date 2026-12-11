@@ -32,21 +32,9 @@ function DiscoverPage() {
 					<QuickSearches className="mt-5 justify-center" />
 				</section>
 
-				<RecentlyPlayedShelf />
+				<TopicGrid />
 				<FeaturedShelf />
-
-				<section aria-labelledby="explore-heading">
-					<h2
-						id="explore-heading"
-						className="mb-1 font-display text-2xl font-semibold tracking-tight"
-					>
-						Explore
-					</h2>
-					<p className="mb-5 text-sm text-muted-foreground">
-						Start from a mood, a place or a kind of sound.
-					</p>
-					<TopicGrid />
-				</section>
+				<RecentlyPlayedShelf />
 			</div>
 		</div>
 	);
