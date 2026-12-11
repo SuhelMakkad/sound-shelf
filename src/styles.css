@@ -552,6 +552,15 @@
     background-image: url('/images/record-crate.webp');
   }
 
+  .ai-banner {
+    min-height: clamp(14rem, 18vw, 17rem);
+  }
+
+  .ai-banner::before {
+    background-image: url('/images/synth.webp');
+    mask-image: linear-gradient(to right, transparent 24%, black 62%);
+  }
+
   @media (max-width: 52rem) {
     .page-banner {
       padding: 1.75rem 36% 1.75rem 1.5rem;
