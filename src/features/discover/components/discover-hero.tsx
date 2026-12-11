@@ -12,7 +12,7 @@ export function DiscoverHero() {
 					Explore millions of free, openly licensed songs, sound effects and
 					recordings.
 				</p>
-				<SearchBox size="lg" className="mt-6 w-full sm:mt-7" />
+				<SearchBox global size="lg" className="mt-6 w-full sm:mt-7" />
 				<QuickSearches compact className="mt-4" />
 			</div>
 		</section>

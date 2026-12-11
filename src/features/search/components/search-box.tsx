@@ -1,9 +1,4 @@
-import {
-	useHydrated,
-	useLocation,
-	useNavigate,
-	useSearch,
-} from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowRight, Search, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { MAX_QUERY_LENGTH } from "#/lib/openverse";
@@ -34,10 +29,7 @@ export function SearchBox({
 				? String(search.q)
 				: "",
 	});
-	// The header box is part of the prerendered shell, which has no query, so
-	// while hydrating it starts empty and the effect below fills it in.
-	const hydrated = useHydrated();
-	const [draft, setDraft] = useState(() => (hydrated ? urlQuery : ""));
+	const [draft, setDraft] = useState(urlQuery);
 	const inputId = useId();
 
 	// Follow the URL when it changes (Back/Forward, tag links, chips).

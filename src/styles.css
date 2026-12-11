@@ -110,6 +110,10 @@
     min-height: 100dvh;
   }
 
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
   ::selection {
     background: color-mix(in oklab, var(--primary) 30%, transparent);
   }
@@ -117,7 +121,7 @@
 
 @layer components {
   .page {
-    width: min(1180px, 100% - 2rem);
+    width: min(1320px, 100% - clamp(2rem, 9vw, 9rem));
     margin-inline: auto;
   }
 
@@ -163,6 +167,25 @@
    */
   .app-scroll > [data-slot='scroll-area-scrollbar'] {
     margin-top: 4rem;
+  }
+
+  @media (min-width: 40rem) {
+    .app-scroll > [data-slot='scroll-area-scrollbar'] {
+      margin-top: 4.75rem;
+    }
+  }
+
+  .main-link[data-status='active'] {
+    color: var(--primary);
+  }
+
+  nav .main-link[data-status='active']::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: currentColor;
   }
 
   .app-scroll:has([data-player-spacer]) > [data-slot='scroll-area-scrollbar'] {
