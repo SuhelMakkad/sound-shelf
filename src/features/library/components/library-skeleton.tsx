@@ -18,10 +18,10 @@ export function LibraryTracksSkeleton() {
 /** The whole library page, for when the route itself is still loading. */
 export function LibraryPageSkeleton() {
 	return (
-		<output aria-label="Loading library" className="page block pt-8 sm:pt-10">
-			<div className="mb-6">
-				<SkeletonText className="h-9 w-52 sm:h-10" />
-				<SkeletonText className="mt-1 w-full max-w-sm" />
+		<output aria-label="Loading library" className="page inner-page block">
+			<div className="page-banner library-banner mb-6">
+				<SkeletonText className="h-10 w-52 sm:h-12" />
+				<SkeletonText className="mt-3 h-10 w-full max-w-sm sm:h-12" />
 			</div>
 
 			<div className="mb-6 flex gap-2">

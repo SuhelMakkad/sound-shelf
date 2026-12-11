@@ -338,7 +338,7 @@
     padding-top: clamp(1rem, 2vw, 2rem);
   }
 
-  .discover-hero {
+  .discover-hero, .page-banner {
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -380,7 +380,7 @@
     color: var(--primary);
   }
 
-  .hero-content p {
+  .hero-content p, .page-banner p {
     color: #eee6df;
   }
 
@@ -518,6 +518,61 @@
     .shelf-row { --count: 1.88; }
     .discover-hero { padding-inline: 1rem; }
     .shelf-title { font-size: 1.25rem; }
+  }
+}
+
+@layer components {
+  .inner-page {
+    padding-top: clamp(1rem, 2vw, 2rem);
+  }
+
+  .page-banner {
+    flex-direction: column;
+    justify-content: center;
+    padding: 2.25rem 44% 2.25rem clamp(2rem, 4.3vw, 4rem);
+    border-radius: 1.5rem;
+  }
+
+  .page-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 31%;
+    z-index: -1;
+    background-position: 65% center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    mask-image: linear-gradient(to right, transparent 8%, black 54%);
+  }
+
+  .library-banner {
+    min-height: clamp(12rem, 16vw, 14rem);
+  }
+
+  .library-banner::before {
+    background-image: url('/images/record-crate.webp');
+  }
+
+  @media (max-width: 52rem) {
+    .page-banner {
+      padding: 1.75rem 36% 1.75rem 1.5rem;
+    }
+    .page-banner::before {
+      mask-image: linear-gradient(to right, transparent 28%, black 78%);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .page-banner {
+      justify-content: end;
+      padding: 7rem 1.25rem 1.375rem;
+      border-radius: 1.25rem;
+    }
+
+    .page-banner::before {
+      left: 0;
+      height: 11rem;
+      mask-image: linear-gradient(black 20%, transparent 90%);
+    }
   }
 }
 
