@@ -29,7 +29,8 @@
   --player-height: 5.25rem;
 }
 
-.dark {
+/* The Discover photo has a dark backdrop in both themes. */
+.dark, .discover-hero {
   --primary: #ff713d;
   --primary-foreground: #1d1009;
   --ring: var(--primary);
@@ -307,6 +308,87 @@
 }
 
 @layer components {
+  .discover {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.75rem, 2.65vw, 2.5rem);
+    padding-top: clamp(1rem, 2vw, 2rem);
+  }
+
+  .discover-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    color: #fff;
+    background: #1a1512;
+    box-shadow: inset 0 0 0 1px rgb(255 239 219 / 9%);
+  }
+
+  .discover-hero {
+    align-items: center;
+    min-height: clamp(22rem, 29vw, 26rem);
+    padding: 2.75rem clamp(2rem, 4.3vw, 4rem);
+    border-radius: 1.625rem;
+    background: radial-gradient(ellipse at 54% 67%, #55200f, #211610 57%, #191715);
+  }
+
+  .discover-hero::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset: 0 0 0 23%;
+    background: url('/images/listener.webp') 55% center / cover no-repeat;
+    mask-image: linear-gradient(to right, transparent, black 47%);
+  }
+
+  .hero-content {
+    container-type: inline-size;
+    width: min(35rem, 51%);
+    font-size: clamp(2.625rem, 5.2vw, 4.5rem);
+  }
+
+  .hero-content h1 {
+    letter-spacing: -0.055em;
+    line-height: 1.04;
+  }
+
+  .hero-content h1 span {
+    color: var(--primary);
+  }
+
+  .hero-content p {
+    color: #eee6df;
+  }
+
+  .hero-content p {
+    font-size: clamp(1rem, 1.28vw, 1.1875rem);
+    margin-top: 0.875rem;
+    line-height: 1.55;
+    max-width: 26em;
+    text-wrap: balance;
+  }
+
+  .hero-content form, .hero-searches {
+    font-size: 1rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .discover-hero::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: radial-gradient(ellipse 30% 80% at 51% 82%, rgb(255 96 21 / 18%), transparent);
+      animation: studio-light 6s ease-in-out infinite alternate;
+    }
+  }
+
+  @keyframes studio-light {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
   .shelf-title {
     font-family: var(--font-display);
     font-size: clamp(1.375rem, 2vw, 1.75rem);
@@ -346,13 +428,51 @@
 
   @media (max-width: 64rem) {
     .shelf-row { --count: 4; }
+    .hero-content { width: 55%; }
+    .discover-hero::before {
+      background-position: 46% center;
+    }
   }
 
   @media (max-width: 52rem) {
     .shelf-row { --count: 3.3; }
+    .discover-hero::before {
+      background-position: 50% center;
+      mask-image: linear-gradient(to right, transparent 16%, black 55%);
+    }
   }
 
   @media (max-width: 44rem) {
+    .discover-hero {
+      min-height: 0;
+      padding: clamp(11.5rem, 53vw, 16rem) 1.25rem 1.5rem;
+      border-radius: 1.25rem;
+      background: linear-gradient(#46210f, #211610 55%, #191715);
+      text-align: center;
+    }
+
+    .discover-hero::after { display: none; }
+
+    .discover-hero::before {
+      left: 0;
+      height: clamp(15rem, 74vw, 23rem);
+      background-image: url('/images/listener-mobile.webp');
+      background-position: 42% 38%;
+      mask-image: linear-gradient(black 42%, transparent 81%);
+    }
+
+    .hero-content {
+      width: 100%;
+      font-size: clamp(1.95rem, 9.6vw, 3.5rem);
+    }
+
+    .hero-content p {
+      font-size: 0.9375rem;
+      margin: 0.65rem auto 0;
+      text-wrap: balance;
+    }
+
+    .hero-searches { justify-content: center; }
     .shelf-row { --count: 2.65; }
     .topic-card { aspect-ratio: 1.28; padding: 0.75rem; }
   }
@@ -362,8 +482,18 @@
     .topic-card { font-size: 0.9375rem; }
   }
 
+  /* Hide the last suggestions as the actual search column narrows. */
+  @container (max-width: 28.5rem) {
+    .hero-searches li:nth-child(n+6) { display: none; }
+  }
+
+  @container (max-width: 22.5rem) {
+    .hero-searches li:nth-child(n+5) { display: none; }
+  }
+
   @media (max-width: 24rem) {
     .shelf-row { --count: 1.88; }
+    .discover-hero { padding-inline: 1rem; }
     .shelf-title { font-size: 1.25rem; }
   }
 }
