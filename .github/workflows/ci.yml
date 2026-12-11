@@ -90,104 +90,22 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
 
       # Never calls Openverse, so shared runner IPs can't trip its rate limit.
-      # Retries cover the first deploy, while the Custom Domain's certificate
-      # is still being issued.
+      # Retry the entire check so stale HTTP 200 responses during deployment
+      # propagation are retried alongside network and certificate errors.
       - name: Smoke test production
         run: |
           set -euo pipefail
-          retry=(--retry 12 --retry-delay 10 --retry-all-errors --max-time 20)
 
-          check_html() {
-            local type
-            type="$(curl -fsS "${retry[@]}" -o /dev/null -w '%{content_type}' "$PRODUCTION_URL$1")"
+          for attempt in {1..13}; do
+            if bash scripts/smoke-production.sh; then
+              exit 0
+            fi
 
-            if [[ "$type" != text/html* ]]; then
-              echo "::error::$1 returned $type, expected the SPA shell"
+            if (( attempt == 13 )); then
+              echo "::error::Production smoke test failed after $attempt attempts"
               exit 1
             fi
 
-            echo "ok  $1"
-          }
-
-          check_html /
-          check_html "/search?q=rain"
-
-          curl -fsS "${retry[@]}" -o /dev/null "$PRODUCTION_URL/llms.txt"
-          echo "ok  /llms.txt"
-
-          # Crawler files must be the real files, not the SPA shell fallback.
-          # Cloudflare may prepend its managed rules to robots.txt.
-          robots="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/robots.txt")"
-
-          if grep -qi '<!doctype html' <<<"$robots" || ! grep -q "^Sitemap: $PRODUCTION_URL/sitemap.xml" <<<"$robots"; then
-            echo "::error::/robots.txt is not the site's robots.txt"
-            exit 1
-          fi
-
-          echo "ok  /robots.txt"
-
-          sitemap="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/sitemap.xml")"
-
-          if ! grep -q "<loc>$PRODUCTION_URL/ai</loc>" <<<"$sitemap"; then
-            echo "::error::/sitemap.xml does not list the site's pages"
-            exit 1
-          fi
-
-          echo "ok  /sitemap.xml"
-
-          card="$(curl -fsS "${retry[@]}" -o /dev/null -w '%{content_type}' "$PRODUCTION_URL/og-image.jpg")"
-
-          if [[ "$card" != image/jpeg* ]]; then
-            echo "::error::/og-image.jpg returned $card, expected the social card"
-            exit 1
-          fi
-
-          echo "ok  /og-image.jpg"
-
-          # Searches are noindex by header; the home page must not be. The
-          # value is read from the final response, and a failed request fails
-          # the step rather than passing as "no header".
-          robots_header() {
-            curl -fsS "${retry[@]}" -o /dev/null -w '%header{x-robots-tag}' "$PRODUCTION_URL$1"
-          }
-
-          # True when an X-Robots-Tag value keeps the page out of the index:
-          # a noindex or none directive, alone or after a crawler's name
-          # ("googlebot: none"). max-image-preview, max-snippet and the other
-          # limits take values ("max-image-preview: none"), not crawler names.
-          excludes_indexing() {
-            awk -v RS=',' '
-              { directive = tolower($0); gsub(/[ \t\r\n]/, "", directive) }
-              directive ~ /^(max-[a-z-]+|unavailable_after):/ { next }
-              { sub(/^[^:]*:/, "", directive) }
-              directive == "noindex" || directive == "none" { found = 1 }
-              END { exit !found }
-            ' <<<"$1"
-          }
-
-          search_robots="$(robots_header "/search?q=rain")"
-          home_robots="$(robots_header /)"
-
-          if ! excludes_indexing "$search_robots"; then
-            echo "::error::/search returned X-Robots-Tag '$search_robots', expected noindex"
-            exit 1
-          fi
-
-          if excludes_indexing "$home_robots"; then
-            echo "::error::/ returned X-Robots-Tag '$home_robots'"
-            exit 1
-          fi
-
-          echo "ok  X-Robots-Tag"
-
-          tools="$(curl -fsS "${retry[@]}" -X POST "$PRODUCTION_URL/mcp" \
-            -H 'content-type: application/json' \
-            -H 'accept: application/json, text/event-stream' \
-            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
-
-          if ! grep -q '"search_audio"' <<<"$tools"; then
-            echo "::error::/mcp tools/list did not list search_audio"
-            exit 1
-          fi
-
-          echo "ok  /mcp tools/list"
+            echo "::warning::Production smoke test failed (attempt $attempt/13); retrying in 10s"
+            sleep 10
+          done
