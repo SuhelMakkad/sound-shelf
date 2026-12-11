@@ -78,6 +78,23 @@ The shell is prerendered at `/` but served for every URL and every visitor, so i
 
 The app deploys as one Cloudflare Worker with static assets. `@cloudflare/vite-plugin` builds the client into `dist/client` and TanStack Start's server entry into `dist/server`, and runs that server in workerd during `bun run dev`. The build's prerender of the shell also runs in workerd, which cannot see the Node flag TanStack Start uses to recognise it, so `vite.config.ts` sets `TSS_SHELL` for the Worker: the SPA shell is all it ever renders. `wrangler.jsonc` sets `run_worker_first: ["/mcp", "/llms.txt"]`, so only those two paths run code; every other request is a static asset, and `not_found_handling: "single-page-application"` gives deep links such as `/search?q=rain` or `/audio/<id>` the shell. The site itself still works on any static host with an SPA fallback to `index.html`; only the MCP endpoint needs the Worker.
 
+Production is https://soundshelf.hostleaf.cloud, a Workers Custom Domain set in `wrangler.jsonc`; `wrangler deploy` creates its DNS record and certificate. `workers_dev` and `preview_urls` are off, so the Worker answers on no other host.
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`. Its `check` job runs `biome ci`, the typecheck, the tests and the build. On `main`, once that passes, the `deploy` job builds again, runs `wrangler deploy` in the GitHub `production` environment, then smoke-tests the live site: `/` and a deep link return the SPA shell, `/llms.txt` answers, and `/mcp` lists its tools. The smoke test never calls Openverse. Pull requests are checked but not deployed. To redeploy `main` without a new commit, use **Run workflow** on the CI workflow in the Actions tab.
+
+The deploy reads two secrets from the `production` environment, which only `main` may use:
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account that owns the Worker |
+| `CLOUDFLARE_API_TOKEN` | An account API token from the **Edit Cloudflare Workers** template, scoped to that account and the `hostleaf.cloud` zone |
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN --env production
+```
+
+To deploy from your machine instead:
+
 ```bash
 bunx wrangler login
 bun run deploy
@@ -95,7 +112,7 @@ Optional settings, none needed to run:
 `/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server built with [`@tanstack/ai-mcp`](https://tanstack.com/ai/latest/docs/mcp/server). It speaks Streamable HTTP, statelessly, for MCP 2025 and 2026 clients, and needs no sign-in. Opening `/mcp` in a browser redirects to `/ai`, which has setup steps for each client; `/llms.txt` describes the server for agents that read it. For example, in Claude Code:
 
 ```bash
-claude mcp add --transport http sound-shelf https://<your-domain>/mcp
+claude mcp add --transport http sound-shelf https://soundshelf.hostleaf.cloud/mcp
 ```
 
 It offers three read-only tools:
@@ -114,7 +131,7 @@ The design follows how agents actually search, checked against the live API:
 - **A small, fixed cost per call.** One search makes at most two Openverse requests and returns a cursor for more, which resumes exactly where it stopped. Responses are cached at the edge (`caches.default`) and in the isolate's memory, details found in a search are reused by `get_audio`, and a 429 from Openverse pauses requests instead of retrying.
 - **Read-only and bounded.** Tools are annotated read-only, provider strings are clipped, and browser calls from unlisted origins are refused.
 
-Check a deployment end to end with `bun run smoke:mcp https://<your-domain>/mcp`.
+Check a deployment end to end with `bun run smoke:mcp https://soundshelf.hostleaf.cloud/mcp`.
 
 ## Licensing of audio
 

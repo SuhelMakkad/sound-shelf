@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A new push to a pull request replaces its older run; runs on main always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: "24"
+  BUN_VERSION: "1.4.3"
+  PRODUCTION_URL: https://soundshelf.hostleaf.cloud
+
+jobs:
+  check:
+    name: Lint, typecheck, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint and format
+        run: bunx biome ci
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test
+
+      # Also fails if the prerendered SPA shell is a rendered page (vite.config.ts).
+      - name: Build
+        run: bun run build
+
+  deploy:
+    name: Deploy to production
+    needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.PRODUCTION_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        run: bun run build
+
+      # Uses the wrangler version locked in bun.lock and the config the build
+      # wrote to dist/server/wrangler.json.
+      - name: Deploy Worker and static assets
+        run: bunx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+
+      # Never calls Openverse, so shared runner IPs can't trip its rate limit.
+      # Retries cover the first deploy, while the Custom Domain's certificate
+      # is still being issued.
+      - name: Smoke test production
+        run: |
+          set -euo pipefail
+          retry=(--retry 12 --retry-delay 10 --retry-all-errors --max-time 20)
+
+          check_html() {
+            local type
+            type="$(curl -fsS "${retry[@]}" -o /dev/null -w '%{content_type}' "$PRODUCTION_URL$1")"
+
+            if [[ "$type" != text/html* ]]; then
+              echo "::error::$1 returned $type, expected the SPA shell"
+              exit 1
+            fi
+
+            echo "ok  $1"
+          }
+
+          check_html /
+          check_html "/search?q=rain"
+
+          curl -fsS "${retry[@]}" -o /dev/null "$PRODUCTION_URL/llms.txt"
+          echo "ok  /llms.txt"
+
+          tools="$(curl -fsS "${retry[@]}" -X POST "$PRODUCTION_URL/mcp" \
+            -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
+
+          if ! grep -q '"search_audio"' <<<"$tools"; then
+            echo "::error::/mcp tools/list did not list search_audio"
+            exit 1
+          fi
+
+          echo "ok  /mcp tools/list"
