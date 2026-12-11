@@ -72,8 +72,14 @@ function SearchPage() {
 	return (
 		<div className="page pt-8 sm:pt-10">
 			<header className="mb-6 flex flex-col gap-4">
-				<h1 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-					{search.q ? <>Results for “{search.q}”</> : "Browse"}
+				<h1 className="font-display text-3xl font-semibold tracking-tight text-balance wrap-anywhere sm:text-4xl">
+					{search.q ? (
+						<>
+							Results for <span className="text-primary">“{search.q}”</span>
+						</>
+					) : (
+						"Browse"
+					)}
 				</h1>
 
 				<SearchFilters
