@@ -6,9 +6,14 @@
   // TanStack Start's Worker entry. It only serves the MCP endpoint and
   // /llms.txt; the app itself stays a static SPA.
   "main": "@tanstack/react-start/server-entry",
-  // Production is served only on this Custom Domain; `wrangler deploy`
-  // creates its DNS record and certificate.
-  "routes": [{ "pattern": "soundshelf.hostleaf.cloud", "custom_domain": true }],
+  "routes": [
+    // Production is served only on this hostname. The Custom Domain owns its
+    // DNS record and certificate; `wrangler deploy` creates both.
+    { "pattern": "soundshelf.hostleaf.cloud", "custom_domain": true },
+    // The zone routes *.hostleaf.cloud/* to another Worker, and routes run
+    // before Custom Domains, so this more specific route claims the hostname.
+    { "pattern": "soundshelf.hostleaf.cloud/*", "zone_name": "hostleaf.cloud" }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
