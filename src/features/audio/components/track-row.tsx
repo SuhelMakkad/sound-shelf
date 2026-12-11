@@ -9,6 +9,7 @@ import { LikeButton } from "#/features/library/components/like-button";
 import { PlayingIndicator } from "#/features/player/components/playing-indicator";
 import { player } from "#/features/player/engine";
 import { useTrackPlayback } from "#/features/player/hooks";
+import { listName } from "#/lib/analytics";
 import { stagger } from "#/lib/motion";
 import {
 	type Audio,
@@ -18,7 +19,7 @@ import {
 	formatDurationMs,
 } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
-import { useHeroLink } from "../hero-transition";
+import { useTrackLink } from "../track-link";
 import { LicenseBadge } from "./license-badge";
 
 interface TrackRowProps {
@@ -101,7 +102,7 @@ export const TrackRow = memo(function TrackRow({
 	const duration = formatDurationMs(track.duration);
 	const row = useRef<HTMLLIElement>(null);
 	const entering = enterIndex !== undefined;
-	const heroLink = useHeroLink(track.id);
+	const trackLink = useTrackLink(track.id, listName(props.context));
 
 	const className = cn(
 		"group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent/60",
@@ -127,7 +128,7 @@ export const TrackRow = memo(function TrackRow({
 						"block font-semibold underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none",
 						isCurrent && "text-primary",
 					)}
-					{...heroLink}
+					{...trackLink}
 				>
 					{/* Fit to the text, so a hero morph scales words, not empty space. */}
 					<span data-hero="title" className="block w-fit max-w-full truncate">

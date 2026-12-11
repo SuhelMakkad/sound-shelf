@@ -5,7 +5,7 @@ import { type MouseEvent, useRef, useState } from "react";
 import { Artwork } from "#/components/media/artwork";
 import { ArtworkSwap, TextSwap } from "#/components/motion/swap";
 import { Button } from "#/components/ui/button";
-import { useHeroLink } from "#/features/audio/hero-transition";
+import { useTrackLink } from "#/features/audio/track-link";
 import { LikeButton } from "#/features/library/components/like-button";
 import { duration, ease } from "#/lib/motion";
 import { useMotionPolicy } from "#/lib/motion-policy";
@@ -31,7 +31,7 @@ export function PlayerBar() {
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const opener = useRef<HTMLElement | null>(null);
 	const { ready } = useMotionPolicy();
-	const heroLink = useHeroLink(track?.id ?? "");
+	const trackLink = useTrackLink(track?.id ?? "", "Player");
 
 	// Remember which control opened the sheet so focus can return to it.
 	function openSheet(event: MouseEvent<HTMLElement>) {
@@ -97,7 +97,7 @@ export function PlayerBar() {
 								params={{ id: track.id }}
 								data-hero="title"
 								className="hidden w-fit max-w-full text-sm font-semibold underline-offset-2 hover:underline md:block"
-								{...heroLink}
+								{...trackLink}
 							>
 								<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>
 							</Link>

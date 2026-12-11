@@ -42,6 +42,7 @@ src/
     openverse/            API client, types, search-param model, formatting, rate-limit cooldown
     query-persistence.ts  Bounded localStorage persistence for the Query cache
     store.ts              Small TanStack Store helpers
+    analytics/            Google Analytics: gtag setup and the typed event catalogue
   features/               Vertical slices; lower layers never import higher ones
     player/               Audio engine (one HTMLAudioElement), stores, hooks, player UI
     library/              Liked and history store (localStorage), like button
@@ -51,7 +52,7 @@ src/
     discover/             Home content and shelves
     mcp/                  MCP server for AI agents: tools, search, Openverse transport and cache, the /ai page's content
   components/             Shared UI: shadcn primitives (ui/), layout, feedback states, media
-  app/                    Composition: QueryClient creation, providers, bootstrap effects, route skeletons, devtools
+  app/                    Composition: QueryClient creation, providers, bootstrap effects, analytics wiring, route skeletons, devtools
   routes/                 Thin route files: search validation, loaders, page composition; server routes /mcp and /llms.txt
 ```
 
@@ -106,6 +107,42 @@ Optional settings, none needed to run:
 | --- | --- | --- |
 | `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` | Secrets (`bunx wrangler secret put <NAME>`) | An [Openverse API client](https://api.openverse.org/v1/#tag/auth/operation/register) for higher rate limits than anonymous access. If the token request fails, the Worker falls back to anonymous requests. |
 | `MCP_ALLOWED_ORIGINS` | Variable | Extra browser origins allowed to call `/mcp`, comma-separated, or `*`. Same-origin, localhost and non-browser clients are always allowed. |
+
+## Analytics
+
+The site reports the listening journey to Google Analytics 4 with gtag.js. The measurement ID is read at build time from `VITE_GA_MEASUREMENT_ID`, which `.env.production` sets, so `bun run build`, CI and `bun run deploy` all include it. `bun run dev` loads no tracker and logs each event to the browser console (at the Verbose level) instead. To send development events to GA's DebugView, start the dev server with the ID set:
+
+```bash
+VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX bun run dev
+```
+
+Development builds then add `debug_mode` to every event the app sends, so they show in **Admin → DebugView** and the property's developer-traffic filter keeps them out of reports. gtag's own automatic events (scrolls, engagement, session starts) carry no such flag, so keep these sessions short: they count as ordinary `localhost` traffic.
+
+There are no ads, so the consent defaults deny every advertising signal (`ad_storage`, `ad_user_data`, `ad_personalization`), and Google signals and ad personalisation are off; only analytics storage is used.
+
+The app sends its own page views: one per new path or query, as the router commits the page and before the page reports anything itself, and never for a `#fragment` jump or a reload of the same address. Each page view also sets the page (title, address, referrer) for every later event, gtag's own included. The property's enhanced measurement therefore has **Page changes based on browser history events** and **Site search** turned off. Other enhanced measurement (scrolls, outbound clicks, file downloads) stays on. Email addresses are replaced with `[email]` in every parameter, addresses and titles included, since a search box invites them and Google's terms forbid personal information.
+
+Listening is measured as the share of the track heard. The player engine reads the audio element's `played` ranges, the parts of the track the browser reached by playing it, so seeking ahead never counts, a section played again counts once, and the order or timing of media events cannot change the result. It reports them on `timeupdate`, which keeps firing in background tabs, and when a listen ends. A listen is each start the engine reports: every track it plays, and an ended track played again (`replay`, which reloads the track so its ranges start afresh). Repeat-one keeps one listen while it loops: the loops play the same audio, so milestones and completion are reported once and a short sound left looping is not reported as hundreds of plays. When an expired file URL is refreshed mid-listen, what the old file played still counts.
+
+| Event | When | Parameters |
+| --- | --- | --- |
+| `page_view` | Each new page | `page_title`, `page_location`, `page_referrer` (the previous page), `page_type` (`discover`, `search`, `track`, `library`, `ai`, `not_found`, `error`) |
+| `search` | A search's results are on screen | `search_term`, `search_filters` (e.g. `length:short;source:freesound`), `filter_count`, `result_count` |
+| `select_content` | A track is opened from a list, or an AI client tab is picked | `content_type` (`track` or `ai_client`), `content_id`, `list_name` |
+| `audio_start` | A listen begins | track parameters, `list_name`, `start_reason` (`select`, `next`, `previous`, `jump`, `auto`, `retry`, `replay`), `queue_position`, `queue_length` |
+| `audio_progress` | 25, 50 and 75% of the track heard | track parameters, `percent` |
+| `audio_complete` | 95% of the track heard | track parameters |
+| `audio_error` | Playback fails | track parameters, `error_message` |
+| `like_track`, `unlike_track` | The heart is pressed | track parameters |
+| `copy_attribution` | Attribution is copied | track parameters |
+| `download_click` | "Download at …" is clicked | track parameters, `link_domain` |
+| `copy_ai_snippet` | A setup snippet, the endpoint or an example prompt is copied on `/ai` | `snippet` (e.g. `setup:cursor`, `endpoint`, `prompt:2`) |
+| `rate_limited` | Openverse rate-limits this browser | `cooldown_seconds` |
+| `exception` | A page fails to load | `description`, `fatal` |
+
+Track parameters are `track_id`, `track_title`, `track_source`, `track_license` and `track_duration_sec`. `list_name` is the kind of list, such as `Search`, `Related`, `Featured`, `Liked tracks`, `Recently played` or `Player`.
+
+The property registers the parameters worth grouping reports by as event-scoped custom dimensions: `page_type`, `list_name`, `start_reason`, `percent`, `track_title`, `track_source`, `track_license`, `search_filters`, `snippet` and `error_message`. `search_term`, `content_type`, `content_id` and `link_domain` are built-in dimensions. The rest, such as `track_id`, queue positions and counts, are collected with each event but left unregistered: unique per track or free-form values would crowd reports into "(other)". `audio_start`, `audio_complete`, `like_track`, `copy_attribution`, `download_click` and `copy_ai_snippet` are key events. Add new events to `lib/analytics/events.ts`, and register a new parameter in the property if reports should group by it.
 
 ## AI agents (MCP)
 

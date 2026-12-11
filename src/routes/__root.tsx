@@ -16,6 +16,11 @@ import { ScrollArea } from "#/components/ui/scroll-area";
 import { Toaster } from "#/components/ui/sonner";
 import { PlayerBar } from "#/features/player/components/player-bar";
 import { THEME_INIT_SCRIPT } from "#/features/theme/theme";
+import {
+	GA_MEASUREMENT_ID,
+	gtagInitScript,
+	gtagScriptUrl,
+} from "#/lib/analytics";
 import appCss from "../styles.css?url";
 
 interface RouterContext {
@@ -73,6 +78,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 				<script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: static shell bootstrap */}
 				<script dangerouslySetInnerHTML={{ __html: SHELL_SCRIPT }} />
+				{GA_MEASUREMENT_ID && <GoogleAnalytics id={GA_MEASUREMENT_ID} />}
 				<HeadContent />
 			</head>
 			<body>
@@ -80,6 +86,21 @@ function RootDocument({ children }: { children: ReactNode }) {
 				<Scripts />
 			</body>
 		</html>
+	);
+}
+
+/** gtag.js, set up before it loads (see lib/analytics/gtag.ts). */
+function GoogleAnalytics({ id }: { id: string }) {
+	return (
+		<>
+			<script
+				// biome-ignore lint/security/noDangerouslySetInnerHtml: static gtag bootstrap
+				dangerouslySetInnerHTML={{
+					__html: gtagInitScript(id),
+				}}
+			/>
+			<script async src={gtagScriptUrl(id)} />
+		</>
 	);
 }
 

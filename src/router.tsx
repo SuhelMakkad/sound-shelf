@@ -1,4 +1,5 @@
 import { createRouter } from "@tanstack/react-router";
+import { trackPageViews } from "#/app/analytics";
 import { AppProviders } from "#/app/app-providers";
 import { APP_SCROLL_SELECTOR } from "#/app/app-scroll";
 import { createAppQueryClient } from "#/app/query-client";
@@ -30,6 +31,10 @@ export function getRouter() {
 			<AppProviders queryClient={queryClient}>{children}</AppProviders>
 		),
 	});
+
+	// Before the first load, so the landing page's view is never missed. The
+	// server only renders the shell and has no page views.
+	if (typeof window !== "undefined") trackPageViews(router);
 
 	return router;
 }

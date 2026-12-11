@@ -9,6 +9,7 @@ import {
 	mcpEndpoint,
 	TOOL_GUIDE,
 } from "#/features/mcp/connect";
+import { trackEvent } from "#/lib/analytics";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/ai")({
@@ -78,14 +79,18 @@ function AiPage() {
 							Try asking
 						</h2>
 						<ul className="flex flex-col gap-2">
-							{EXAMPLE_PROMPTS.map((prompt) => (
+							{EXAMPLE_PROMPTS.map((prompt, index) => (
 								<li
 									key={prompt}
 									className="flex items-center gap-3 rounded-xl border bg-card py-2 pr-2 pl-4 text-sm"
 								>
 									<Sparkles className="size-4 shrink-0 text-primary" />
 									<span className="flex-1">{prompt}</span>
-									<CopyButton text={prompt} label="Copy this prompt" />
+									<CopyButton
+										text={prompt}
+										label="Copy this prompt"
+										snippet={`prompt:${index + 1}`}
+									/>
 								</li>
 							))}
 						</ul>
@@ -139,7 +144,11 @@ function EndpointCard({ endpoint }: { endpoint: string }) {
 				<code className="min-w-0 flex-1 truncate font-mono text-sm sm:text-base">
 					{endpoint}
 				</code>
-				<CopyButton text={endpoint} label="Copy the MCP server URL" />
+				<CopyButton
+					text={endpoint}
+					label="Copy the MCP server URL"
+					snippet="endpoint"
+				/>
 			</div>
 
 			<ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
@@ -165,6 +174,13 @@ function ClientPicker({ guides }: { guides: ClientGuide[] }) {
 	const [selected, setSelected] = useState(guides[0].id);
 	const guide = guides.find((item) => item.id === selected) ?? guides[0];
 
+	function select(id: string) {
+		if (id === selected) return;
+
+		setSelected(id);
+		trackEvent("select_content", { content_type: "ai_client", content_id: id });
+	}
+
 	// Arrow keys move between tabs, as in any tab list.
 	function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
 		const move = TAB_KEYS[event.key];
@@ -174,7 +190,7 @@ function ClientPicker({ guides }: { guides: ClientGuide[] }) {
 		const index = guides.findIndex((item) => item.id === guide.id);
 		const next = guides[move(index, guides.length)];
 
-		setSelected(next.id);
+		select(next.id);
 		document.getElementById(`client-tab-${next.id}`)?.focus();
 	}
 
@@ -195,7 +211,7 @@ function ClientPicker({ guides }: { guides: ClientGuide[] }) {
 						aria-selected={item.id === guide.id}
 						aria-controls="client-panel"
 						tabIndex={item.id === guide.id ? 0 : -1}
-						onClick={() => setSelected(item.id)}
+						onClick={() => select(item.id)}
 						className={cn(
 							"h-8 shrink-0 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
 							item.id === guide.id && "bg-accent text-foreground",
@@ -220,6 +236,7 @@ function ClientPicker({ guides }: { guides: ClientGuide[] }) {
 					<CopyButton
 						text={guide.snippet}
 						label={`Copy the ${guide.name} setup`}
+						snippet={`setup:${guide.id}`}
 					/>
 				</div>
 			</div>

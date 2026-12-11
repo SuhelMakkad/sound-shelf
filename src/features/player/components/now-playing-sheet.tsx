@@ -12,6 +12,7 @@ import {
 	SheetHeader,
 	SheetTitle,
 } from "#/components/ui/sheet";
+import { trackTrackSelected } from "#/features/audio/track-link";
 import { LikeButton } from "#/features/library/components/like-button";
 import { spring } from "#/lib/motion";
 import { useMotionPolicy } from "#/lib/motion-policy";
@@ -164,7 +165,10 @@ export function NowPlayingSheet({
 								<Link
 									to="/audio/$id"
 									params={{ id: track.id }}
-									onClick={close}
+									onClick={() => {
+										trackTrackSelected(track.id, "Player");
+										close();
+									}}
 									className="block font-display text-xl font-semibold underline-offset-2 hover:underline"
 								>
 									<TextSwap id={track.id}>{displayTitle(track)}</TextSwap>

@@ -16,6 +16,7 @@ import { QuickSearches } from "#/features/discover/components/quick-searches";
 import { TopicGrid } from "#/features/discover/components/topic-grid";
 import { SearchFilters } from "#/features/search/components/search-filters";
 import { SearchResultsSkeleton } from "#/features/search/components/search-skeleton";
+import { useSearchTracking } from "#/features/search/use-search-tracking";
 import { distance } from "#/lib/motion";
 import {
 	type Audio,
@@ -107,6 +108,11 @@ function SearchResults({ search }: { search: AudioSearch }) {
 	const isStandIn = query.isPlaceholderData;
 	const isUpdating =
 		isStandIn || (query.isRefetching && !query.isFetchingNextPage);
+
+	useSearchTracking(
+		search,
+		isStandIn ? undefined : query.data?.pages[0]?.result_count,
+	);
 
 	if (query.isPending) return <SearchResultsSkeleton />;
 
