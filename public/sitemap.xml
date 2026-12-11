@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pages search engines should index. Searches and the library are noindex,
+  and track pages are found through links. Keep in step with SITE_URL
+  (src/lib/seo/site.ts); src/lib/seo/__test__/static-files.test.ts checks it.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://soundshelf.hostleaf.cloud/</loc>
+  </url>
+  <url>
+    <loc>https://soundshelf.hostleaf.cloud/ai</loc>
+  </url>
+</urlset>

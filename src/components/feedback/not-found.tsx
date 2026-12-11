@@ -10,6 +10,8 @@ export function NotFound({
 }) {
 	return (
 		<div className="page py-16">
+			{/* React hoists this into <head>: a missing page is never indexed. */}
+			<meta name="robots" content="noindex" />
 			<EmptyState
 				icon={Disc3}
 				title={title}

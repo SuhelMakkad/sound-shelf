@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
@@ -6,7 +6,12 @@ import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { findShellProblem } from "./src/app/shell-check.ts";
+import {
+	findShellHeadProblem,
+	findShellProblem,
+	shellLocalFiles,
+} from "./src/app/shell-check.ts";
+import { SITE_URL } from "./src/lib/seo/site.ts";
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
@@ -45,8 +50,10 @@ export default defineConfig({
 
 /**
  * Fails the build when the prerendered shell is a rendered page rather than
- * every page's skeleton, since deep links would then fail to hydrate. Runs
- * after TanStack Start's prerender, which is also a late `buildApp` hook.
+ * every page's skeleton, since deep links would then fail to hydrate; when
+ * its head names one page (canonical, og:url, noindex) or lacks the site's
+ * own tags; or when a file its head links to is missing. Runs after
+ * TanStack Start's prerender, which is also a late `buildApp` hook.
  */
 function verifySpaShell(): Plugin {
 	return {
@@ -57,10 +64,20 @@ function verifySpaShell(): Plugin {
 			order: "post",
 			async handler(builder) {
 				const { root, build } = builder.environments.client.config;
-				const shell = path.resolve(root, build.outDir, "index.html");
+				const outDir = path.resolve(root, build.outDir);
+				const shell = path.resolve(outDir, "index.html");
+				const html = await readFile(shell, "utf8");
 
-				const problem = findShellProblem(await readFile(shell, "utf8"));
+				const problem = findShellProblem(html) ?? findShellHeadProblem(html);
 				if (problem) throw new Error(`${shell}: ${problem}`);
+
+				for (const file of shellLocalFiles(html, SITE_URL)) {
+					await access(path.resolve(outDir, file)).catch(() => {
+						throw new Error(
+							`${shell}: links to ${file}, which the build lacks.`,
+						);
+					});
+				}
 			},
 		},
 	};

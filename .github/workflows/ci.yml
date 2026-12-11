@@ -115,6 +115,52 @@ jobs:
           curl -fsS "${retry[@]}" -o /dev/null "$PRODUCTION_URL/llms.txt"
           echo "ok  /llms.txt"
 
+          # Crawler files must be the real files, not the SPA shell fallback.
+          # Cloudflare may prepend its managed rules to robots.txt.
+          robots="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/robots.txt")"
+
+          if grep -qi '<!doctype html' <<<"$robots" || ! grep -q "^Sitemap: $PRODUCTION_URL/sitemap.xml" <<<"$robots"; then
+            echo "::error::/robots.txt is not the site's robots.txt"
+            exit 1
+          fi
+
+          echo "ok  /robots.txt"
+
+          sitemap="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/sitemap.xml")"
+
+          if ! grep -q "<loc>$PRODUCTION_URL/ai</loc>" <<<"$sitemap"; then
+            echo "::error::/sitemap.xml does not list the site's pages"
+            exit 1
+          fi
+
+          echo "ok  /sitemap.xml"
+
+          card="$(curl -fsS "${retry[@]}" -o /dev/null -w '%{content_type}' "$PRODUCTION_URL/og-image.jpg")"
+
+          if [[ "$card" != image/jpeg* ]]; then
+            echo "::error::/og-image.jpg returned $card, expected the social card"
+            exit 1
+          fi
+
+          echo "ok  /og-image.jpg"
+
+          # Searches are noindex by header; the home page must not be.
+          robots_header() {
+            curl -fsS "${retry[@]}" -o /dev/null -D - "$PRODUCTION_URL$1" | tr -d '\r' | grep -i '^x-robots-tag:' || true
+          }
+
+          if ! robots_header "/search?q=rain" | grep -qi noindex; then
+            echo "::error::/search lacks X-Robots-Tag: noindex"
+            exit 1
+          fi
+
+          if robots_header / | grep -qi noindex; then
+            echo "::error::/ is noindex"
+            exit 1
+          fi
+
+          echo "ok  X-Robots-Tag"
+
           tools="$(curl -fsS "${retry[@]}" -X POST "$PRODUCTION_URL/mcp" \
             -H 'content-type: application/json' \
             -H 'accept: application/json, text/event-stream' \

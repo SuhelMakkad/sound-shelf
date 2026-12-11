@@ -43,6 +43,7 @@ src/
     query-persistence.ts  Bounded localStorage persistence for the Query cache
     store.ts              Small TanStack Store helpers
     analytics/            Google Analytics: gtag setup and the typed event catalogue
+    seo/                  Head tags, structured data and indexing policy for search and answer engines
   features/               Vertical slices; lower layers never import higher ones
     player/               Audio engine (one HTMLAudioElement), stores, hooks, player UI
     library/              Liked and history store (localStorage), like button
@@ -81,7 +82,7 @@ The app deploys as one Cloudflare Worker with static assets. `@cloudflare/vite-p
 
 Production is https://soundshelf.hostleaf.cloud, a Workers Custom Domain set in `wrangler.jsonc`; `wrangler deploy` creates its DNS record and certificate. The zone also routes `*.hostleaf.cloud/*` to another Worker, and routes run before Custom Domains, so `wrangler.jsonc` adds a more specific `soundshelf.hostleaf.cloud/*` route that sends this hostname to sound-shelf. `workers_dev` and `preview_urls` are off, so the Worker answers on no other host.
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`. Its `check` job runs `biome ci`, the typecheck, the tests and the build. On `main`, once that passes, the `deploy` job builds again, runs `wrangler deploy` in the GitHub `production` environment, then smoke-tests the live site: `/` and a deep link return the SPA shell, `/llms.txt` answers, and `/mcp` lists its tools. The smoke test never calls Openverse. Pull requests are checked but not deployed. To redeploy `main` without a new commit, use **Run workflow** on the CI workflow in the Actions tab.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`. Its `check` job runs `biome ci`, the typecheck, the tests and the build. On `main`, once that passes, the `deploy` job builds again, runs `wrangler deploy` in the GitHub `production` environment, then smoke-tests the live site: `/` and a deep link return the SPA shell, `/llms.txt` answers, `/robots.txt`, `/sitemap.xml` and the social card are the real files rather than the shell, searches carry `X-Robots-Tag: noindex` and the home page does not, and `/mcp` lists its tools. The smoke test never calls Openverse. Pull requests are checked but not deployed. To redeploy `main` without a new commit, use **Run workflow** on the CI workflow in the Actions tab.
 
 The deploy reads two secrets from the `production` environment, which only `main` may use:
 
@@ -143,6 +144,28 @@ Listening is measured as the share of the track heard. The player engine reads t
 Track parameters are `track_id`, `track_title`, `track_source`, `track_license` and `track_duration_sec`. `list_name` is the kind of list, such as `Search`, `Related`, `Featured`, `Liked tracks`, `Recently played` or `Player`.
 
 The property registers the parameters worth grouping reports by as event-scoped custom dimensions: `page_type`, `list_name`, `start_reason`, `percent`, `track_title`, `track_source`, `track_license`, `search_filters`, `snippet` and `error_message`. `search_term`, `content_type`, `content_id` and `link_domain` are built-in dimensions. The rest, such as `track_id`, queue positions and counts, are collected with each event but left unregistered: unique per track or free-form values would crowd reports into "(other)". `audio_start`, `audio_complete`, `like_track`, `copy_attribution`, `download_click` and `copy_ai_snippet` are key events. Add new events to `lib/analytics/events.ts`, and register a new parameter in the property if reports should group by it.
+
+## Search and AI discovery
+
+Every URL is answered with the same prerendered shell, and pages render in the browser, so the site is described to crawlers in two layers:
+
+- **The shell, for crawlers that do not run JavaScript** (link previews in Slack, X or iMessage, most AI crawlers): the site's title and description, an Open Graph and X card with `public/og-image.jpg`, `WebSite` structured data, icons and a web manifest, the footer's plain description of the site, and a `<noscript>` note. It never names one page: no canonical link, `og:url` or `noindex`, since the file is served at every address. The build fails if it does (`app/shell-check.ts`), or if it links to a file the build lacks.
+- **Each page's `head()`, in the browser** (`lib/seo/head.ts`), which Googlebot and Bingbot render: a title, description, canonical link, `og:url`, robots policy and social card per page. Track pages (`features/audio/seo.ts`) describe the track and its license in a quotable sentence, show its artwork in a summary card, and add JSON-LD: a `MusicRecording` encoded by an `AudioObject` for music, an `AudioObject` for effects, speech and pronunciations, with length, file, license and credit line. Missing catalogue fields are left out rather than guessed.
+
+The shell's description and card would otherwise stay in the page beside the page's own tags, since React does not remove head tags it did not render, so they carry `data-shell-seo` and the inline shell script removes them before hydration. Page tags render only in the browser for the same reason: the shell is prerendered at `/`, and the home page's canonical link must not reach every other URL.
+
+| Page | Indexing | Canonical |
+| --- | --- | --- |
+| `/`, `/ai` | Indexed; listed in `sitemap.xml` | Itself |
+| `/audio/<id>` | Indexed, found through links; tracks Openverse flags as sensitive are `noindex` | Itself |
+| `/search` (any query or filters), `/library` | `noindex, follow`, by `X-Robots-Tag` (`public/_headers`) and robots meta | None |
+| Missing tracks, unknown pages, load errors | `noindex` (also keeps an Openverse rate-limit error out of results) | None |
+
+`public/robots.txt` allows every crawler and points at the sitemap. `/llms.txt` describes the site, its search parameters, its licensing and the MCP server for agents that read it.
+
+Cloudflare settings on the `hostleaf.cloud` zone also decide who can crawl, and they win over these files. As of December 2026 the zone serves Cloudflare's **managed robots.txt**, which prepends `Disallow: /` groups for AI training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot and others) and `Content-Signal: search=yes,ai-train=no,use=reference`, and its bot settings answer `403` to `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Amazonbot`, `CCBot` and some others. Answer-engine crawlers such as `OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot` and `Perplexity-User` get through. To let Perplexity's index, or AI training crawlers, read the site, change **AI Crawl Control** (and **Security → Bots**) in the Cloudflare dashboard; the repository's robots.txt cannot override a named group or a block at the edge.
+
+After a deploy, submit `https://soundshelf.hostleaf.cloud/sitemap.xml` in Google Search Console and Bing Webmaster Tools, and use their URL inspection to check a track page's rendered HTML and chosen canonical.
 
 ## AI agents (MCP)
 

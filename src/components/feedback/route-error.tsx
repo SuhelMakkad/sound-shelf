@@ -16,6 +16,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
 
 	return (
 		<div className="page py-16">
+			{/* React hoists this into <head>: an error, such as Openverse
+			    rate-limiting a crawler, must not be indexed as the page. */}
+			<meta name="robots" content="noindex" />
 			<ErrorState
 				error={error}
 				onRetry={() => {

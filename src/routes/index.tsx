@@ -4,8 +4,13 @@ import { QuickSearches } from "#/features/discover/components/quick-searches";
 import { RecentlyPlayedShelf } from "#/features/discover/components/recently-played-shelf";
 import { TopicGrid } from "#/features/discover/components/topic-grid";
 import { SearchBox } from "#/features/search/components/search-box";
+import { pageHead, SITE_DESCRIPTION, SITE_TITLE } from "#/lib/seo";
 
-export const Route = createFileRoute("/")({ component: DiscoverPage });
+export const Route = createFileRoute("/")({
+	head: () =>
+		pageHead({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: "/" }),
+	component: DiscoverPage,
+});
 
 function DiscoverPage() {
 	return (

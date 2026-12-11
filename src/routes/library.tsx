@@ -16,6 +16,7 @@ import { notifyUnsaved } from "#/features/library/notify-unsaved";
 import { library, useLibrary } from "#/features/library/store";
 import { distance, spring, transition } from "#/lib/motion";
 import { useMotionPolicy } from "#/lib/motion-policy";
+import { pageHead } from "#/lib/seo";
 import { cn } from "#/lib/utils";
 
 type LibraryTab = "liked" | "history";
@@ -23,7 +24,15 @@ type LibraryTab = "liked" | "history";
 export const Route = createFileRoute("/library")({
 	validateSearch: (raw: Record<string, unknown>): { tab?: LibraryTab } =>
 		raw.tab === "history" ? { tab: "history" } : {},
-	head: () => ({ meta: [{ title: "Library · Sound Shelf" }] }),
+	// Saved on this device only: nothing here for search engines.
+	head: () =>
+		pageHead({
+			title: "Library · Sound Shelf",
+			description:
+				"Your liked tracks and listening history on Sound Shelf, saved on this device.",
+			path: "/library",
+			index: "noindex",
+		}),
 	component: LibraryPage,
 });
 

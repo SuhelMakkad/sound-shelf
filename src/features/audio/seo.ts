@@ -1,0 +1,136 @@
+/**
+ * A track page's head: a title and description that say what the track is
+ * and what its license allows, its artwork as the link preview, and
+ * structured data. Tracks Openverse flags as sensitive stay out of search
+ * results, as they stay out of its searches by default.
+ */
+import {
+	type Audio,
+	displayCreator,
+	displaySource,
+	displayTitle,
+	formatLicense,
+	isKnownLicense,
+	isPublicDomain,
+	isSensitive,
+	licenseTerms,
+	uniqueTagNames,
+} from "#/lib/openverse";
+import {
+	audioMimeType,
+	type Meta,
+	pageHead,
+	SOCIAL_IMAGE,
+	trackStructuredData,
+} from "#/lib/seo";
+
+/** "2-minute", "45-second": a length as people say it. */
+function spokenLength(ms: number | null) {
+	if (!ms || !Number.isFinite(ms) || ms <= 0) return null;
+
+	const seconds = Math.max(1, Math.round(ms / 1000));
+	if (seconds < 60) return `${seconds}-second`;
+
+	return `${Math.round(seconds / 60)}-minute`;
+}
+
+function kindOf(track: Audio) {
+	if (track.category === "music") {
+		const genre = track.genres?.[0]?.trim().toLowerCase();
+
+		return genre ? `${genre} track` : "music track";
+	}
+
+	if (track.category === "pronunciation") return "pronunciation";
+	if (track.source === "freesound") return "sound";
+
+	return "recording";
+}
+
+/** "a"/"an" by sound: "an 8-minute", "an 11-second", "an ambient track". */
+function withArticle(phrase: string) {
+	return `${/^([aeiou]|8|1[18]-)/i.test(phrase) ? "an" : "a"} ${phrase}`;
+}
+
+/**
+ * The license, name first so it survives a clipped snippet, then what it
+ * allows: "licensed CC BY-NC 4.0: free to use with credit, non-commercial
+ * only". Sampling+ and unknown licenses promise nothing more than their name.
+ */
+function licensePhrase(track: Audio) {
+	const name = formatLicense(track);
+	const code = track.license.toLowerCase();
+
+	if (isPublicDomain(track)) return `${name}, public domain: free for any use`;
+	if (code.endsWith("sampling+"))
+		return `licensed ${name}: for sampling and remixes, with credit`;
+
+	if (!isKnownLicense(code)) return `licensed ${name}: check it before reuse`;
+
+	const terms = licenseTerms(track);
+	const limits = [
+		!terms.commercial && "non-commercial only",
+		!terms.modification && "no modifications",
+		terms.shareAlike && "share alike",
+	].filter(Boolean);
+
+	return [`licensed ${name}: free to use with credit`, ...limits].join(", ");
+}
+
+function byCreator(track: Audio) {
+	return track.creator?.trim() ? ` by ${displayCreator(track)}` : "";
+}
+
+/** What the track is and what its license allows, in a sentence or two. */
+export function trackDescription(track: Audio) {
+	const length = spokenLength(track.duration);
+	const kind = length ? `${length} ${kindOf(track)}` : kindOf(track);
+	const tags = uniqueTagNames(track, 5);
+
+	return [
+		`Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}, ${licensePhrase(track)}.`,
+		tags.length ? `Tags: ${tags.join(", ")}.` : "",
+	]
+		.filter(Boolean)
+		.join(" ");
+}
+
+export function trackTitle(track: Audio) {
+	return `${displayTitle(track)}${byCreator(track)} · Sound Shelf`;
+}
+
+export function trackHead(track: Audio) {
+	const description = trackDescription(track);
+	const sensitive = isSensitive(track);
+	const artwork = sensitive ? null : track.thumbnail;
+	const isMusic = track.category === "music";
+	const mime = audioMimeType(track.filetype);
+	const extraMeta: Meta[] = [];
+
+	if (isMusic && track.duration && track.duration > 0) {
+		extraMeta.push({
+			property: "music:duration",
+			content: String(Math.max(1, Math.round(track.duration / 1000))),
+		});
+	}
+
+	if (track.url) {
+		extraMeta.push({ property: "og:audio", content: track.url });
+		if (mime) extraMeta.push({ property: "og:audio:type", content: mime });
+	}
+
+	return pageHead({
+		title: trackTitle(track),
+		description,
+		path: `/audio/${track.id}`,
+		index: sensitive ? "noindex" : "index",
+		type: isMusic ? "music.song" : "website",
+		// Artwork is usually square and small: a summary card suits it.
+		image: artwork
+			? { url: artwork, alt: `Artwork for “${displayTitle(track)}”` }
+			: SOCIAL_IMAGE,
+		card: artwork ? "summary" : "summary_large_image",
+		extraMeta,
+		jsonLd: [trackStructuredData(track, description)],
+	});
+}

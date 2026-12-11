@@ -50,6 +50,22 @@ describe("shell script", () => {
 		expect(root.getAttribute("data-shell-route")).toBe(route);
 	});
 
+	it("removes the shell's site tags, leaving the rest of the head", () => {
+		document.head.innerHTML = [
+			'<meta name="description" content="Site" data-shell-seo="">',
+			'<meta property="og:title" content="Site" data-shell-seo="">',
+			'<meta property="og:site_name" content="Sound Shelf">',
+		].join("");
+
+		runShellScript("/audio/abc");
+
+		expect(
+			[...document.head.querySelectorAll("meta")].map((meta) =>
+				meta.getAttribute("property"),
+			),
+		).toEqual(["og:site_name"]);
+	});
+
 	it("marks history only when the saved library has some", () => {
 		storeLibrary([]);
 		runShellScript();

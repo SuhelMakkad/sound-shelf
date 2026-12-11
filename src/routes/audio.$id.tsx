@@ -23,6 +23,7 @@ import {
 import { TrackWaveform } from "#/features/audio/components/track-waveform";
 import { useHeroTarget } from "#/features/audio/hero-transition";
 import { audioQueries } from "#/features/audio/queries";
+import { trackHead } from "#/features/audio/seo";
 import { LikeButton } from "#/features/library/components/like-button";
 import { PlayButton } from "#/features/player/components/play-button";
 import { trackEvent, trackParams } from "#/lib/analytics";
@@ -35,6 +36,7 @@ import {
 	isOpenverseError,
 	isSensitive,
 } from "#/lib/openverse";
+import { pageHead } from "#/lib/seo";
 
 export const Route = createFileRoute("/audio/$id")({
 	loader: async ({ context: { queryClient }, params: { id } }) => {
@@ -45,22 +47,22 @@ export const Route = createFileRoute("/audio/$id")({
 				staleTime: "static",
 			});
 
-			return { title: displayTitle(track) };
+			return { track };
 		} catch (error) {
 			if (isOpenverseError(error) && error.isNotFound) throw notFound();
 
 			throw error;
 		}
 	},
-	head: ({ loaderData }) => ({
-		meta: [
-			{
-				title: loaderData
-					? `${loaderData.title} · Sound Shelf`
-					: "Track · Sound Shelf",
-			},
-		],
-	}),
+	head: ({ loaderData, params }) =>
+		loaderData
+			? trackHead(loaderData.track)
+			: pageHead({
+					title: "Track · Sound Shelf",
+					description: "A free, openly licensed track on Sound Shelf.",
+					path: `/audio/${params.id}`,
+					index: "noindex",
+				}),
 	notFoundComponent: () => <NotFound title="Track not found" />,
 	component: TrackPage,
 });

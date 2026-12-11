@@ -1,0 +1,8 @@
+# Sound Shelf welcomes search engines and AI assistants. Searches and the
+# library carry noindex instead of a Disallow, so crawlers can read it.
+# /llms.txt describes the site and its MCP server for agents.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://soundshelf.hostleaf.cloud/sitemap.xml

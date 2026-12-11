@@ -3,6 +3,14 @@
  * page and /llms.txt; browser-safe (no server imports).
  */
 
+import {
+	CATEGORY_OPTIONS,
+	LENGTH_OPTIONS,
+	LICENSE_TYPE_OPTIONS,
+	MAX_RESULTS,
+	SOURCE_OPTIONS,
+} from "#/lib/openverse";
+
 export interface ClientGuide {
 	id: string;
 	name: string;
@@ -102,17 +110,36 @@ export const EXAMPLE_PROMPTS = [
 	"Get me three public-domain thunder recordings longer than 30 seconds.",
 ];
 
+function optionList(options: readonly { value: string; label: string }[]) {
+	return options
+		.map((option) => `\`${option.value}\` (${option.label})`)
+		.join(", ");
+}
+
+/**
+ * /llms.txt: what the site is, in plain facts, for agents and answer
+ * engines that read it. Every value comes from the same code the site and
+ * the MCP server use, so it cannot drift.
+ */
 export function llmsTxt(origin: string) {
 	const endpoint = mcpEndpoint(origin);
 
 	return `# Sound Shelf
 
-> Browse and listen to millions of openly licensed songs, sound effects and recordings from Openverse (Freesound, Jamendo, Wikimedia Commons). AI agents can search it through a public MCP server.
+> Sound Shelf is a free website for finding and playing openly licensed audio: millions of songs, sound effects and recordings from Openverse, which indexes Jamendo (independent music), Freesound (sound effects and field recordings) and Wikimedia Commons (speech, history and archives). No sign-up or payment. AI agents can search the same catalogue through a public MCP server.
+
+Key facts:
+
+- Every track keeps its own license: Creative Commons (BY, BY-SA, BY-ND, BY-NC, BY-NC-SA, BY-NC-ND), CC0, public domain mark, or Sampling+. Track pages explain what the license allows and give a ready-to-paste attribution line.
+- Sound Shelf hosts no audio. Files stream from the original providers, and each track links to its source page for downloads.
+- Freesound files on Sound Shelf are MP3 previews; Freesound's original WAV or FLAC files need a free Freesound account.
+- Search matches titles and tags, not the sound itself, so listen before you choose. Openverse returns at most ${MAX_RESULTS} results per search.
+- Liked tracks and listening history stay in the visitor's browser.
 
 ## MCP server
 
 - Endpoint: ${endpoint} (Streamable HTTP, no authentication, read-only)
-- Setup guide: ${origin}/ai
+- Setup guide for Claude, ChatGPT, Codex, Cursor, VS Code and other clients: ${origin}/ai
 
 Tools:
 ${TOOL_GUIDE.map((tool) => `- ${tool.name}: ${tool.summary}`).join("\n")}
@@ -121,11 +148,13 @@ Search tips: use 1–4 keywords ("rain window", "calm piano"); every word must m
 
 ## Pages
 
-- [Search](${origin}/search?q=rain): results for a query; filters are URL parameters (source, length, license_type, category).
-- [Track](${origin}/audio/{id}): one track with player, license and attribution.
+- [Discover](${origin}/): search, curated topics and a daily featured shelf.
+- [Search](${origin}/search?q=rain): results for \`q\`, narrowed by URL parameters: \`source\` ${optionList(SOURCE_OPTIONS)}; \`category\` ${optionList(CATEGORY_OPTIONS)}; \`length\` ${optionList(LENGTH_OPTIONS)}; \`license_type\` ${optionList(LICENSE_TYPE_OPTIONS)}, comma-separated.
+- [Track](${origin}/audio/{id}): one track, by its Openverse id, with player, waveform, license, attribution, tags and related tracks.
+- [Use with AI](${origin}/ai): how to connect an AI assistant to the MCP server.
 
 ## Licensing
 
-Every track keeps its own Creative Commons or public-domain license. Check it, and credit the creator when the license requires it.
+Check each track's license before reuse, and credit the creator when the license requires it (every license except CC0 and the public domain mark). Non-commercial (NC) licenses forbid commercial use, and no-derivatives (ND) licenses forbid edits. Openverse: https://openverse.org
 `;
 }

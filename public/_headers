@@ -1,0 +1,13 @@
+# Response headers for static assets and SPA fallbacks (Workers Static
+# Assets). Rules match the request path, case-sensitively, ignoring the
+# query; the routes' head() tags carry the same policy for other spellings.
+
+# Searches and the device-local library are never search results.
+/search
+  X-Robots-Tag: noindex, follow
+/search/
+  X-Robots-Tag: noindex, follow
+/library
+  X-Robots-Tag: noindex, follow
+/library/
+  X-Robots-Tag: noindex, follow
