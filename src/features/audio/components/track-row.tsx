@@ -44,21 +44,17 @@ function ArtworkButton({ track, index, queue, context }: TrackRowProps) {
 				if (playback) player.toggle();
 				else player.playQueue(queue, index, { context });
 			}}
-			className="group/art relative size-12 shrink-0 overflow-hidden rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-95 motion-safe:active:duration-75"
+			className="group/art relative flex shrink-0 items-center gap-4 rounded-lg outline-none transition-[scale] duration-150 ease-out focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-95 motion-safe:active:duration-75"
 		>
-			<Artwork data-hero="art" track={track} className="size-full rounded-lg" />
+			<Artwork data-hero="art" track={track} className="size-12 rounded-lg" />
 
 			<span
 				data-current={playback !== null}
-				className={cn(
-					"absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity",
-					"group-hover/row:opacity-100 group-focus-visible/art:opacity-100 data-[current=true]:opacity-100",
-					"[@media(hover:none)]:bg-black/25 [@media(hover:none)]:opacity-100",
-				)}
+				className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/35 text-white transition-colors group-hover/art:bg-black/60 @min-[48rem]:static @min-[48rem]:order-first @min-[48rem]:size-9 @min-[48rem]:rounded-full @min-[48rem]:bg-muted @min-[48rem]:text-foreground @min-[48rem]:group-hover/art:bg-primary @min-[48rem]:group-hover/art:text-primary-foreground @min-[48rem]:data-[current=true]:bg-primary/20"
 			>
 				{/* Only the current row swaps with motion; the rest stay static. */}
 				{playback === null ? (
-					<Play className="size-5 translate-x-px fill-current" />
+					<Play className="size-4 translate-x-px fill-current" />
 				) : (
 					<IconSwap id={playback}>
 						{playback === "loading" ? (
@@ -66,10 +62,10 @@ function ArtworkButton({ track, index, queue, context }: TrackRowProps) {
 						) : playback === "playing" ? (
 							<>
 								<PlayingIndicator className="text-primary group-hover/art:hidden" />
-								<Pause className="hidden size-5 fill-current group-hover/art:block" />
+								<Pause className="hidden size-4 fill-current group-hover/art:block" />
 							</>
 						) : (
-							<Play className="size-5 translate-x-px fill-current" />
+							<Play className="size-4 translate-x-px fill-current" />
 						)}
 					</IconSwap>
 				)}
@@ -105,8 +101,7 @@ export const TrackRow = memo(function TrackRow({
 	const trackLink = useTrackLink(track.id, listName(props.context));
 
 	const className = cn(
-		"group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-2 transition-colors hover:bg-accent/60",
-		"sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-4",
+		"track-row transition-colors hover:bg-accent/60",
 		isCurrent && "bg-primary/[0.07] hover:bg-primary/10",
 		entering && "row-enter",
 	);
@@ -138,18 +133,26 @@ export const TrackRow = memo(function TrackRow({
 
 				<p className="truncate text-sm text-muted-foreground">
 					{displayCreator(track)}
-					<span aria-hidden> · </span>
-					{displaySource(track.source)}
-					<span className="sm:hidden">
+					<span className="@min-[48rem]:hidden">
+						<span aria-hidden> · </span>
+						{displaySource(track.source)}
+					</span>
+					<span className="@min-[30rem]:hidden">
 						<span aria-hidden> · </span>
 						{duration}
 					</span>
 				</p>
 			</div>
 
-			<LicenseBadge track={track} className="hidden md:inline-flex" />
+			<span className="hidden truncate text-sm text-muted-foreground @min-[48rem]:block">
+				{displaySource(track.source)}
+			</span>
+			<LicenseBadge
+				track={track}
+				className="hidden justify-self-start @min-[38rem]:inline-flex"
+			/>
 
-			<span className="hidden w-12 text-right text-sm tabular-nums text-muted-foreground sm:block">
+			<span className="hidden w-12 text-right text-sm tabular-nums text-muted-foreground @min-[30rem]:block">
 				{duration}
 			</span>
 
