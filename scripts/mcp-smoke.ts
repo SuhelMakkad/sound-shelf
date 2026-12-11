@@ -3,7 +3,7 @@
  * lists the tools, runs a search, then opens the first result.
  *
  *   bun scripts/mcp-smoke.ts http://localhost:3000/mcp
- *   bun scripts/mcp-smoke.ts https://<your-worker>.workers.dev/mcp "rain"
+ *   bun scripts/mcp-smoke.ts https://soundshelf.hostleaf.cloud/mcp "rain"
  *
  * It calls the live Openverse API, so it uses two or three requests of the
  * anonymous rate limit.
