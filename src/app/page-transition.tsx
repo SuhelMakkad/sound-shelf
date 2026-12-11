@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import * as m from "motion/react-m";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
+import { createRouteFocus } from "#/app/route-focus";
 import {
 	isHeroArriving,
 	useHeroLifecycle,
@@ -22,6 +23,24 @@ function selectPageKey(state: {
 	return `${leaf.pathname}:${leaf.status === "pending" ? "pending" : "ready"}`;
 }
 
+function selectLeafPath(state: { matches: { pathname: string }[] }) {
+	return state.matches.at(-1)?.pathname ?? "";
+}
+
+/**
+ * Hands focus to each new page once it renders, rather than its skeleton
+ * (see route-focus.ts). Runs in the commit, so a hero navigation's view
+ * transition captures the new page with focus already in place.
+ */
+function useRouteFocus(ready: boolean) {
+	const path = useRouterState({ select: selectLeafPath });
+	const [update] = useState(() =>
+		createRouteFocus(() => document.getElementById("main")),
+	);
+
+	useLayoutEffect(() => update(path, ready), [update, path, ready]);
+}
+
 /**
  * Fades each new page, or a page replacing its skeleton, into place. Enter
  * only: the old page leaves at once, so nothing stale stays mounted. The
@@ -37,6 +56,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
 	const animate = ready && shown.changed && (pending || !isHeroArriving());
 
 	useHeroLifecycle(pending);
+	useRouteFocus(!pending);
 
 	if (shown.key !== pageKey) setShown({ key: pageKey, changed: true });
 

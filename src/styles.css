@@ -96,6 +96,13 @@
     @apply border-border outline-ring/50;
   }
 
+  /* After a navigation, focus lands on the new page's heading (or main) for
+     screen readers and keyboard users (route-focus.ts). It isn't a control,
+     so it gets no focus ring. */
+  [data-route-focus]:focus {
+    outline: none;
+  }
+
   /* The page scrolls inside the app's scroll area, never the window. */
   html,
   body {
