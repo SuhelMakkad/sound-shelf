@@ -115,6 +115,71 @@ jobs:
           curl -fsS "${retry[@]}" -o /dev/null "$PRODUCTION_URL/llms.txt"
           echo "ok  /llms.txt"
 
+          # Crawler files must be the real files, not the SPA shell fallback.
+          # Cloudflare may prepend its managed rules to robots.txt.
+          robots="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/robots.txt")"
+
+          if grep -qi '<!doctype html' <<<"$robots" || ! grep -q "^Sitemap: $PRODUCTION_URL/sitemap.xml" <<<"$robots"; then
+            echo "::error::/robots.txt is not the site's robots.txt"
+            exit 1
+          fi
+
+          echo "ok  /robots.txt"
+
+          sitemap="$(curl -fsS "${retry[@]}" "$PRODUCTION_URL/sitemap.xml")"
+
+          if ! grep -q "<loc>$PRODUCTION_URL/ai</loc>" <<<"$sitemap"; then
+            echo "::error::/sitemap.xml does not list the site's pages"
+            exit 1
+          fi
+
+          echo "ok  /sitemap.xml"
+
+          card="$(curl -fsS "${retry[@]}" -o /dev/null -w '%{content_type}' "$PRODUCTION_URL/og-image.jpg")"
+
+          if [[ "$card" != image/jpeg* ]]; then
+            echo "::error::/og-image.jpg returned $card, expected the social card"
+            exit 1
+          fi
+
+          echo "ok  /og-image.jpg"
+
+          # Searches are noindex by header; the home page must not be. The
+          # value is read from the final response, and a failed request fails
+          # the step rather than passing as "no header".
+          robots_header() {
+            curl -fsS "${retry[@]}" -o /dev/null -w '%header{x-robots-tag}' "$PRODUCTION_URL$1"
+          }
+
+          # True when an X-Robots-Tag value keeps the page out of the index:
+          # a noindex or none directive, alone or after a crawler's name
+          # ("googlebot: none"). max-image-preview, max-snippet and the other
+          # limits take values ("max-image-preview: none"), not crawler names.
+          excludes_indexing() {
+            awk -v RS=',' '
+              { directive = tolower($0); gsub(/[ \t\r\n]/, "", directive) }
+              directive ~ /^(max-[a-z-]+|unavailable_after):/ { next }
+              { sub(/^[^:]*:/, "", directive) }
+              directive == "noindex" || directive == "none" { found = 1 }
+              END { exit !found }
+            ' <<<"$1"
+          }
+
+          search_robots="$(robots_header "/search?q=rain")"
+          home_robots="$(robots_header /)"
+
+          if ! excludes_indexing "$search_robots"; then
+            echo "::error::/search returned X-Robots-Tag '$search_robots', expected noindex"
+            exit 1
+          fi
+
+          if excludes_indexing "$home_robots"; then
+            echo "::error::/ returned X-Robots-Tag '$home_robots'"
+            exit 1
+          fi
+
+          echo "ok  X-Robots-Tag"
+
           tools="$(curl -fsS "${retry[@]}" -X POST "$PRODUCTION_URL/mcp" \
             -H 'content-type: application/json' \
             -H 'accept: application/json, text/event-stream' \

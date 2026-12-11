@@ -62,8 +62,11 @@ const UNKNOWN: LicenseTerms = {
 	shareAlike: false,
 };
 
-/** Own keys only: a code such as "__proto__" must not reach Object.prototype. */
-function isKnownLicense(code: string) {
+/**
+ * True for a license code (e.g. "by-nc") with known terms. Own keys only: a
+ * code such as "__proto__" must not reach Object.prototype.
+ */
+export function isKnownLicense(code: string) {
 	return Object.hasOwn(TERMS, code);
 }
 

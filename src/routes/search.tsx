@@ -26,21 +26,30 @@ import {
 	parseAudioSearch,
 	reachedResultCap,
 } from "#/lib/openverse";
+import { pageHead, searchPath } from "#/lib/seo";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/search")({
 	validateSearch: (raw): AudioSearch => parseAudioSearch(raw),
-	head: ({ match }) => ({
-		meta: [
-			{
-				title: match.search.q
-					? `“${match.search.q}” · Sound Shelf`
-					: "Search · Sound Shelf",
-			},
-		],
-	}),
+	head: ({ match }) => searchHead(match.search),
 	component: SearchPage,
 });
+
+/**
+ * Search results are endless, change daily and load in the browser, so no
+ * search is offered to search engines: `noindex, follow` keeps them out of
+ * results while crawlers still follow the tracks they list.
+ */
+function searchHead(search: AudioSearch) {
+	return pageHead({
+		title: search.q ? `“${search.q}” · Sound Shelf` : "Search · Sound Shelf",
+		description: search.q
+			? `Free “${search.q}” songs, sound effects and recordings, openly licensed and ready to reuse.`
+			: "Search millions of free, openly licensed songs, sound effects and recordings.",
+		path: searchPath(search),
+		index: "noindex",
+	});
+}
 
 function uniqueById(tracks: Audio[]) {
 	const seen = new Set<string>();

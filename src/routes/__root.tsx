@@ -21,6 +21,7 @@ import {
 	gtagInitScript,
 	gtagScriptUrl,
 } from "#/lib/analytics";
+import { shellSeoMeta, siteHeadLinks, siteHeadMeta } from "#/lib/seo";
 import appCss from "../styles.css?url";
 
 interface RouterContext {
@@ -37,6 +38,10 @@ const Devtools = import.meta.env.DEV
 	: () => null;
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+	// Site-wide tags. They are in the prerendered shell, which is served at
+	// every URL, so nothing here may name one page: no canonical link, no
+	// og:url and no index policy. Page routes add those in the browser, and
+	// replace the shell's description and card (see lib/seo/head.ts).
 	head: () => ({
 		meta: [
 			{ charSet: "utf-8" },
@@ -44,12 +49,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 				name: "viewport",
 				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
-			{ title: "Sound Shelf · Free music, sounds and recordings" },
-			{
-				name: "description",
-				content:
-					"Browse and listen to millions of openly licensed songs, sound effects and recordings from Openverse.",
-			},
+			...siteHeadMeta(),
+			...(typeof window === "undefined" ? shellSeoMeta() : []),
 			{ name: "theme-color", content: "#1d1a17" },
 		],
 		links: [
@@ -61,7 +62,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			},
 			{ rel: "stylesheet", href: FONTS_URL },
 			{ rel: "stylesheet", href: appCss },
-			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+			...siteHeadLinks(),
 			{ rel: "preconnect", href: "https://api.openverse.org" },
 		],
 	}),
@@ -133,6 +134,22 @@ function RootLayout() {
 					<RateLimitBanner />
 
 					<main id="main" className="flex-1 pb-12">
+						{/* Shown only without JavaScript; React never hydrates it. */}
+						<noscript>
+							<p className="page pt-10 text-pretty text-muted-foreground">
+								Sound Shelf needs JavaScript to search and play audio. AI
+								assistants can search the same catalogue without it: see{" "}
+								<a href="/ai" className="font-semibold text-foreground">
+									Use with AI
+								</a>{" "}
+								or{" "}
+								<a href="/llms.txt" className="font-semibold text-foreground">
+									llms.txt
+								</a>
+								.
+							</p>
+						</noscript>
+
 						<PageTransition>
 							<Outlet />
 						</PageTransition>

@@ -8,8 +8,13 @@
  *   case.
  * - `data-has-history`: this device has listening history, so the Discover
  *   skeleton includes the "Jump back in" shelf the page will show.
+ *
+ * It also removes the shell's site-wide description and social card
+ * (`SHELL_SEO_ATTRIBUTE`). Crawlers without JavaScript have read them; the
+ * page sets its own once it loads, and React never claims the shell's.
  */
 import { LIBRARY_STORAGE_KEY, libraryStore } from "#/features/library/store";
+import { SHELL_SEO_ATTRIBUTE } from "#/lib/seo/site";
 
 export const HISTORY_ATTRIBUTE = "data-has-history";
 
@@ -30,6 +35,9 @@ export const SHELL_SCRIPT = `(function () {
 		"none";
 
 	root.setAttribute("data-shell-route", route);
+
+	var shellSeo = document.querySelectorAll("[${SHELL_SEO_ATTRIBUTE}]");
+	for (var i = 0; i < shellSeo.length; i++) shellSeo[i].remove();
 
 	try {
 		var library = localStorage.getItem(${JSON.stringify(LIBRARY_STORAGE_KEY)}) || "";

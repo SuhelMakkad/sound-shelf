@@ -7,7 +7,7 @@ import {
 	useRouter,
 } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, TriangleAlert } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ErrorState } from "#/components/feedback/error-state";
 import { NotFound } from "#/components/feedback/not-found";
 import { Artwork } from "#/components/media/artwork";
@@ -23,6 +23,7 @@ import {
 import { TrackWaveform } from "#/features/audio/components/track-waveform";
 import { useHeroTarget } from "#/features/audio/hero-transition";
 import { audioQueries } from "#/features/audio/queries";
+import { trackPageHead } from "#/features/audio/seo";
 import { LikeButton } from "#/features/library/components/like-button";
 import { PlayButton } from "#/features/player/components/play-button";
 import { trackEvent, trackParams } from "#/lib/analytics";
@@ -45,22 +46,14 @@ export const Route = createFileRoute("/audio/$id")({
 				staleTime: "static",
 			});
 
-			return { title: displayTitle(track) };
+			return { track };
 		} catch (error) {
 			if (isOpenverseError(error) && error.isNotFound) throw notFound();
 
 			throw error;
 		}
 	},
-	head: ({ loaderData }) => ({
-		meta: [
-			{
-				title: loaderData
-					? `${loaderData.title} · Sound Shelf`
-					: "Track · Sound Shelf",
-			},
-		],
-	}),
+	head: ({ match }) => trackPageHead(match),
 	notFoundComponent: () => <NotFound title="Track not found" />,
 	component: TrackPage,
 });
@@ -96,10 +89,31 @@ function BackButton() {
 	);
 }
 
+/**
+ * The head is built from the loader's copy of the track. When the detail
+ * query replaces it (a background refetch of an old cached copy, or the
+ * player renewing an expired media URL), reload this route so the license,
+ * robots policy and media in the head follow. The loader reads the new copy
+ * from the cache, so this costs no request, and it runs once per copy.
+ */
+function useHeadFollowsTrack(track: Audio) {
+	const router = useRouter();
+	const loaded = Route.useLoaderData({ select: (data) => data.track });
+	const reloadedFor = useRef<Audio | null>(null);
+
+	useEffect(() => {
+		if (loaded === track || reloadedFor.current === track) return;
+
+		reloadedFor.current = track;
+		void router.invalidate({ filter: (match) => match.routeId === Route.id });
+	}, [router, loaded, track]);
+}
+
 function TrackPage() {
 	const { id } = Route.useParams();
 	const { data: track } = useSuspenseQuery(audioQueries.detail(id));
 	const related = useQuery(audioQueries.related(id));
+	useHeadFollowsTrack(track);
 
 	// Playing from the track page continues into related tracks.
 	const queue = useMemo(

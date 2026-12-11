@@ -10,27 +10,23 @@ import {
 	TOOL_GUIDE,
 } from "#/features/mcp/connect";
 import { trackEvent } from "#/lib/analytics";
+import { pageHead, SITE_URL } from "#/lib/seo";
 import { cn } from "#/lib/utils";
 
 export const Route = createFileRoute("/ai")({
-	head: () => ({
-		meta: [
-			{ title: "Use with AI · Sound Shelf" },
-			{
-				name: "description",
-				content:
-					"Connect Claude, ChatGPT, Cursor or any MCP client to search millions of openly licensed sounds.",
-			},
-		],
-	}),
+	head: () =>
+		pageHead({
+			title: "Use Sound Shelf with AI · MCP server for free audio",
+			description:
+				"Connect Claude, ChatGPT, Codex, Cursor, VS Code or any MCP client to Sound Shelf's free, read-only MCP server and search millions of openly licensed sounds.",
+			path: "/ai",
+		}),
 	component: AiPage,
 });
 
 /** The page only renders in the browser (SPA), but guard for the shell. */
 function siteOrigin() {
-	return typeof window === "undefined"
-		? "https://sound-shelf.example"
-		: window.location.origin;
+	return typeof window === "undefined" ? SITE_URL : window.location.origin;
 }
 
 function AiPage() {
