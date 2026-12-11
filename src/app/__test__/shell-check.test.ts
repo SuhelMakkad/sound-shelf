@@ -63,6 +63,17 @@ describe("findShellHeadProblem", () => {
 		[`<link rel="canonical" href="${SITE}/"/>`, "canonical URL"],
 		[`<meta property="og:url" content="${SITE}/"/>`, "og:url"],
 		['<meta name="robots" content="noindex" data-shell-seo=""/>', "noindex"],
+		[
+			'<meta name="robots" content="none" data-shell-seo=""/>',
+			"search results",
+		],
+		[
+			'<meta name="Robots" content="NoIndex" data-shell-seo=""/>',
+			"search results",
+		],
+		['<meta name="robots" content="nofollow" data-shell-seo=""/>', "links"],
+		['<meta name="googlebot" content="noindex"/>', "googlebot"],
+		['<meta name="bingbot" content="max-snippet:-1, none"/>', "bingbot"],
 		['<meta property="og:title" content="Home"/>', "without data-shell-seo"],
 		['<meta name="twitter:title" content="Home"/>', "without data-shell-seo"],
 		[
@@ -70,6 +81,14 @@ describe("findShellHeadProblem", () => {
 			"track's structured data",
 		],
 		['<script type="application/ld+json">{oops}</script>', "not valid JSON"],
+		[
+			'<script type="application/ld+json">{"@type":["MusicRecording","CreativeWork"]}</script>',
+			"track's structured data",
+		],
+		[
+			'<script type="application/ld+json">{"@graph":[{"@type":"WebPage","mainEntity":{"@type":"AudioObject"}}]}</script>',
+			"track's structured data",
+		],
 	])("rejects %s", (tag, problem) => {
 		expect(findShellHeadProblem(headWith(...GOOD_HEAD, tag))).toMatch(problem);
 	});
@@ -89,6 +108,16 @@ describe("findShellHeadProblem", () => {
 
 		expect(findShellHeadProblem(headWith(...tags))).toMatch("WebSite");
 	});
+
+	it("finds the WebSite in a graph, and allows other crawler hints", () => {
+		const tags = [
+			...GOOD_HEAD.filter((tag) => !tag.includes("ld+json")),
+			'<script type="application/ld+json">{"@graph":[{"@type":"WebSite"}]}</script>',
+			'<meta name="googlebot" content="max-snippet:-1"/>',
+		];
+
+		expect(findShellHeadProblem(headWith(...tags))).toBeNull();
+	});
 });
 
 describe("shellLocalFiles", () => {
@@ -97,6 +126,20 @@ describe("shellLocalFiles", () => {
 			"favicon.svg",
 			"og-image.jpg",
 			"site.webmanifest",
+		]);
+	});
+
+	it("resolves relative links, and reads meta text as text", () => {
+		const head = headWith(
+			'<link rel="icon" href="favicon.ico"/>',
+			'<link rel="apple-touch-icon" href="./icons/touch%20icon.png"/>',
+			'<link rel="icon" href="data:image/png;base64,AAAA"/>',
+			'<meta name="application-name" content="Sound Shelf"/>',
+		);
+
+		expect(shellLocalFiles(head, SITE)).toEqual([
+			"favicon.ico",
+			"icons/touch icon.png",
 		]);
 	});
 });

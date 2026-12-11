@@ -11,13 +11,13 @@ import {
 	displayTitle,
 	formatLicense,
 	isKnownLicense,
-	isPublicDomain,
 	isSensitive,
 	licenseTerms,
 	uniqueTagNames,
 } from "#/lib/openverse";
 import {
 	audioMimeType,
+	DESCRIPTION_LIMIT,
 	type Meta,
 	pageHead,
 	SOCIAL_IMAGE,
@@ -53,44 +53,60 @@ function withArticle(phrase: string) {
 }
 
 /**
- * The license, name first so it survives a clipped snippet, then what it
- * allows: "licensed CC BY-NC 4.0: free to use with credit, non-commercial
- * only". Sampling+ and unknown licenses promise nothing more than their name.
+ * What the license allows, as a sentence: "Licensed CC BY-NC 4.0: free to
+ * use with credit, non-commercial only". Every restriction is named, and an
+ * unknown license promises nothing beyond its name.
  */
-function licensePhrase(track: Audio) {
+export function licenseSentence(track: Audio) {
 	const name = formatLicense(track);
 	const code = track.license.toLowerCase();
 
-	if (isPublicDomain(track)) return `${name}, public domain: free for any use`;
-	if (code.endsWith("sampling+"))
-		return `licensed ${name}: for sampling and remixes, with credit`;
+	if (code === "cc0")
+		return "Public domain (CC0): free for any use, no credit needed";
+	if (code === "pdm")
+		return "Public domain: free for any use, no credit needed";
 
-	if (!isKnownLicense(code)) return `licensed ${name}: check it before reuse`;
+	// Sampling+ allows sampling and creative remixes, never plain reuse.
+	if (code === "sampling+")
+		return `Licensed ${name}: sampling and remixes only, with credit, no advertising`;
+
+	if (code === "nc-sampling+")
+		return `Licensed ${name}: sampling and remixes only, with credit, non-commercial only`;
+
+	if (!isKnownLicense(code)) return `Licensed ${name}: check it before reuse`;
 
 	const terms = licenseTerms(track);
 	const limits = [
 		!terms.commercial && "non-commercial only",
-		!terms.modification && "no modifications",
+		!terms.modification && "no derivatives",
 		terms.shareAlike && "share alike",
 	].filter(Boolean);
 
-	return [`licensed ${name}: free to use with credit`, ...limits].join(", ");
+	return [`Licensed ${name}: free to use with credit`, ...limits].join(", ");
 }
 
 function byCreator(track: Audio) {
 	return track.creator?.trim() ? ` by ${displayCreator(track)}` : "";
 }
 
-/** What the track is and what its license allows, in a sentence or two. */
+/**
+ * What the track is and what its license allows. Search engines clip the
+ * description near DESCRIPTION_LIMIT characters, so when a long title or
+ * creator leaves no room for both sentences, the license goes first: a clip
+ * must never keep the permission and drop the restriction after it.
+ */
 export function trackDescription(track: Audio) {
 	const length = spokenLength(track.duration);
 	const kind = length ? `${length} ${kindOf(track)}` : kindOf(track);
 	const tags = uniqueTagNames(track, 5);
 
-	return [
-		`Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}, ${licensePhrase(track)}.`,
-		tags.length ? `Tags: ${tags.join(", ")}.` : "",
-	]
+	const about = `Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}.`;
+	const license = `${licenseSentence(track)}.`;
+	const tagList = tags.length ? `Tags: ${tags.join(", ")}.` : "";
+
+	const fits = `${about} ${license}`.length <= DESCRIPTION_LIMIT;
+
+	return (fits ? [about, license, tagList] : [license, about, tagList])
 		.filter(Boolean)
 		.join(" ");
 }
@@ -133,4 +149,15 @@ export function trackHead(track: Audio) {
 		extraMeta,
 		jsonLd: [trackStructuredData(track, description)],
 	});
+}
+
+/**
+ * The track route's head. Until the track loads there is only a title: if
+ * it fails to load, NotFound or RouteError marks the page noindex, and a
+ * second robots tag here would only repeat it. A slow load stays indexable.
+ */
+export function trackPageHead(track: Audio | undefined) {
+	if (track) return trackHead(track);
+
+	return { meta: [{ title: "Track · Sound Shelf" }] as Meta[], links: [] };
 }

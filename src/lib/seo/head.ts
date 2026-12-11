@@ -4,9 +4,9 @@
  *
  * TanStack Router de-duplicates meta by `name`/`property` with the deepest
  * route winning, so these override the root route's site-wide defaults.
- * Links are not de-duplicated, which is why only page routes (never the
- * root, whose tags are in the prerendered shell served at every URL) set a
- * canonical link.
+ * Links are only de-duplicated when identical, so two different canonical
+ * links would both render: only page routes (never the root, whose tags are
+ * in the prerendered shell served at every URL) set one.
  */
 import type { JSX } from "react";
 import {
@@ -73,8 +73,11 @@ export const INDEX_ROBOTS =
 /** Keeps a page out of results while crawlers still follow its links. */
 export const NOINDEX_ROBOTS = "noindex, follow";
 
-/** Search engines cut descriptions near 160 characters; end on a word. */
-export function clipDescription(text: string, max = 160) {
+/** Roughly where search engines cut a description in their results. */
+export const DESCRIPTION_LIMIT = 160;
+
+/** Fits a description in DESCRIPTION_LIMIT characters, ending on a word. */
+export function clipDescription(text: string, max = DESCRIPTION_LIMIT) {
 	const clean = text.replace(/\s+/g, " ").trim();
 	if (clean.length <= max) return clean;
 

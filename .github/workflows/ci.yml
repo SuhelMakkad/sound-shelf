@@ -144,18 +144,23 @@ jobs:
 
           echo "ok  /og-image.jpg"
 
-          # Searches are noindex by header; the home page must not be.
+          # Searches are noindex by header; the home page must not be. The
+          # value is read from the final response, and a failed request fails
+          # the step rather than passing as "no header".
           robots_header() {
-            curl -fsS "${retry[@]}" -o /dev/null -D - "$PRODUCTION_URL$1" | tr -d '\r' | grep -i '^x-robots-tag:' || true
+            curl -fsS "${retry[@]}" -o /dev/null -w '%header{x-robots-tag}' "$PRODUCTION_URL$1"
           }
 
-          if ! robots_header "/search?q=rain" | grep -qi noindex; then
-            echo "::error::/search lacks X-Robots-Tag: noindex"
+          search_robots="$(robots_header "/search?q=rain")"
+          home_robots="$(robots_header /)"
+
+          if ! grep -qi noindex <<<"$search_robots"; then
+            echo "::error::/search returned X-Robots-Tag '$search_robots', expected noindex"
             exit 1
           fi
 
-          if robots_header / | grep -qi noindex; then
-            echo "::error::/ is noindex"
+          if grep -qi noindex <<<"$home_robots"; then
+            echo "::error::/ returned X-Robots-Tag '$home_robots'"
             exit 1
           fi
 

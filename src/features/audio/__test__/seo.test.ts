@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { trackDescription, trackHead, trackTitle } from "#/features/audio/seo";
+import {
+	licenseSentence,
+	trackDescription,
+	trackHead,
+	trackPageHead,
+	trackTitle,
+} from "#/features/audio/seo";
 import { SITE_URL, SOCIAL_IMAGE } from "#/lib/seo";
 import { makeTrack } from "#/test/fixtures";
 
@@ -26,30 +32,67 @@ describe("trackDescription", () => {
 		});
 
 		expect(trackDescription(track)).toBe(
-			"Listen to “Morning” by The Band, a 2-minute jazz track from Jamendo, licensed CC BY-NC 4.0: free to use with credit, non-commercial only. Tags: calm, piano.",
+			"Listen to “Morning” by The Band, a 2-minute jazz track from Jamendo. Licensed CC BY-NC 4.0: free to use with credit, non-commercial only. Tags: calm, piano.",
 		);
 	});
 
 	it.each([
 		[
 			{ license: "cc0", license_version: "1.0" },
-			"CC0, public domain: free for any use",
+			"Public domain (CC0): free for any use, no credit needed",
 		],
+		[{ license: "pdm" }, "Public domain: free for any use, no credit needed"],
 		[
 			{ license: "by-sa" },
-			"licensed CC BY-SA 4.0: free to use with credit, share alike",
+			"Licensed CC BY-SA 4.0: free to use with credit, share alike",
 		],
 		[
 			{ license: "by-nc-nd" },
-			"licensed CC BY-NC-ND 4.0: free to use with credit, non-commercial only, no modifications",
+			"Licensed CC BY-NC-ND 4.0: free to use with credit, non-commercial only, no derivatives",
 		],
 		[
 			{ license: "sampling+", license_version: "1.0" },
-			"licensed Sampling+: for sampling and remixes, with credit",
+			"Licensed Sampling+: sampling and remixes only, with credit, no advertising",
 		],
-		[{ license: "mystery" }, "licensed CC MYSTERY 4.0: check it before reuse"],
-	])("describes %o", (license, phrase) => {
-		expect(trackDescription(makeTrack(license))).toContain(`, ${phrase}.`);
+		[
+			{ license: "nc-sampling+", license_version: "1.0" },
+			"Licensed NC Sampling+: sampling and remixes only, with credit, non-commercial only",
+		],
+		[{ license: "mystery" }, "Licensed CC MYSTERY 4.0: check it before reuse"],
+	])("describes %o", (license, sentence) => {
+		expect(trackDescription(makeTrack(license))).toContain(`${sentence}.`);
+	});
+
+	it.each([
+		"cc0",
+		"pdm",
+		"by",
+		"by-sa",
+		"by-nd",
+		"by-nc",
+		"by-nc-sa",
+		"by-nc-nd",
+		"sampling+",
+		"nc-sampling+",
+	])("keeps every %s restriction when a long title is clipped", (license) => {
+		const tracks = [
+			makeTrack({
+				license,
+				title: "A gentle ambient piano recording",
+				creator: "An Independent Artist",
+			}),
+			makeTrack({
+				license,
+				title: "Rain ".repeat(40),
+				creator: "X ".repeat(40),
+			}),
+		];
+
+		for (const track of tracks) {
+			const [description] = metaValue(trackHead(track).meta, "description");
+
+			expect(description).toContain(`${licenseSentence(track)}.`);
+		}
 	});
 
 	it("names sounds, recordings and pronunciations by what they are", () => {
@@ -114,6 +157,16 @@ describe("trackHead", () => {
 
 		expect(metaValue(meta, "og:type")).toEqual(["website"]);
 		expect(metaValue(meta, "music:duration")).toEqual([]);
+	});
+
+	it("leaves a loading or failed track's robots policy to the error page", () => {
+		const track = makeTrack({ id: "abc" });
+
+		expect(trackPageHead(track)).toEqual(trackHead(track));
+		expect(trackPageHead(undefined)).toEqual({
+			meta: [{ title: "Track · Sound Shelf" }],
+			links: [],
+		});
 	});
 
 	it("keeps sensitive tracks and their artwork out of results", () => {

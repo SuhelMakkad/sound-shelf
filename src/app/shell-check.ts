@@ -35,6 +35,13 @@ function attribute(tag: string, name: string) {
 	return new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag)?.[1];
 }
 
+/** A meta tag's `name` or `property`, lower-cased as crawlers read it. */
+function metaKey(meta: string) {
+	return (attribute(meta, "name") ?? attribute(meta, "property") ?? "")
+		.trim()
+		.toLowerCase();
+}
+
 /** The bodies of the JSON-LD scripts in the HTML. */
 function jsonLdBlocks(html: string) {
 	const pattern =
@@ -45,12 +52,42 @@ function jsonLdBlocks(html: string) {
 
 const TRACK_TYPES = new Set(["AudioObject", "MusicRecording"]);
 
+/**
+ * Every `@type` in parsed JSON-LD, at any depth: in an `@graph`, a nested
+ * entity or a list of types.
+ */
+function jsonLdTypes(value: unknown): string[] {
+	if (Array.isArray(value)) return value.flatMap(jsonLdTypes);
+	if (!value || typeof value !== "object") return [];
+
+	return Object.entries(value).flatMap(([key, item]) =>
+		key === "@type" ? [item].flat().map(String) : jsonLdTypes(item),
+	);
+}
+
+/**
+ * Robots meta that keeps a page out of results or stops crawlers following
+ * its links: `robots`, or one crawler's own, such as `googlebot`.
+ */
+function isExclusion(meta: string) {
+	if (!/^(robots|[\w-]*bot[\w-]*)$/.test(metaKey(meta))) return false;
+
+	const directives = (attribute(meta, "content") ?? "")
+		.toLowerCase()
+		.split(",")
+		.map((directive) => directive.trim());
+
+	return directives.some((directive) =>
+		["noindex", "none", "nofollow"].includes(directive),
+	);
+}
+
 /** Meta the site and its pages share, the same everywhere: never replaced. */
 const SHARED_META = new Set(["og:site_name", "og:locale"]);
 
 /** Meta a page replaces: description, robots, and the social card. */
 function isPageMeta(meta: string) {
-	const key = attribute(meta, "name") ?? attribute(meta, "property") ?? "";
+	const key = metaKey(meta);
 
 	return (
 		!SHARED_META.has(key) &&
@@ -75,21 +112,25 @@ export function findShellHeadProblem(html: string): string | null {
 	const links = openingTags(head, "link");
 	const metas = openingTags(head, "meta");
 
-	const metaContent = (key: "name" | "property", value: string) =>
+	const metaContent = (key: string) =>
 		metas
-			.filter((meta) => attribute(meta, key) === value)
+			.filter((meta) => metaKey(meta) === key)
 			.map((meta) => attribute(meta, "content") ?? "");
 
-	if (links.some((link) => attribute(link, "rel") === "canonical")) {
+	if (
+		links.some((link) => attribute(link, "rel")?.toLowerCase() === "canonical")
+	) {
 		return "The prerendered SPA shell names a canonical URL, which every page would inherit. Only page routes may set one.";
 	}
 
-	if (metaContent("property", "og:url").length > 0) {
+	if (metaContent("og:url").length > 0) {
 		return "The prerendered SPA shell sets og:url, which every page would inherit. Only page routes may set it.";
 	}
 
-	if (metaContent("name", "robots").some((value) => /noindex/i.test(value))) {
-		return "The prerendered SPA shell is noindex, which would keep every page out of search results.";
+	const exclusion = metas.find(isExclusion);
+
+	if (exclusion) {
+		return `The prerendered SPA shell has ${exclusion}, which would keep every page out of search results or stop crawlers following its links.`;
 	}
 
 	const unmarked = metas.find(
@@ -102,13 +143,9 @@ export function findShellHeadProblem(html: string): string | null {
 		return `The prerendered SPA shell has ${unmarked} without ${SHELL_SEO_ATTRIBUTE}, so it would stay beside the tag the page sets.`;
 	}
 
-	for (const [key, value] of [
-		["name", "description"],
-		["property", "og:image"],
-		["name", "twitter:card"],
-	] as const) {
-		if (!metaContent(key, value).some(Boolean)) {
-			return `The prerendered SPA shell lacks its site-wide ${value} meta tag.`;
+	for (const key of ["description", "og:image", "twitter:card"]) {
+		if (!metaContent(key).some(Boolean)) {
+			return `The prerendered SPA shell lacks its site-wide ${key} meta tag.`;
 		}
 	}
 
@@ -116,8 +153,7 @@ export function findShellHeadProblem(html: string): string | null {
 
 	for (const block of jsonLdBlocks(head)) {
 		try {
-			const data = JSON.parse(block);
-			types.push(...[data].flat().map((item) => String(item?.["@type"])));
+			types.push(...jsonLdTypes(JSON.parse(block)));
 		} catch {
 			return "The prerendered SPA shell has a JSON-LD block that is not valid JSON.";
 		}
@@ -142,24 +178,32 @@ export function findShellHeadProblem(html: string): string | null {
 export function shellLocalFiles(html: string, siteUrl: string) {
 	const end = html.search(/<\/head>/i);
 	const head = end === -1 ? html : html.slice(0, end);
+	const site = new URL(`${siteUrl}/`);
 	const files = new Set<string>();
 
-	const urls = [
-		...openingTags(head, "link").map((link) => attribute(link, "href")),
-		...openingTags(head, "meta").map((meta) => attribute(meta, "content")),
-	];
+	const local = (url: URL) =>
+		url.origin === site.origin ? decodeURIComponent(url.pathname) : null;
 
-	for (const value of urls) {
-		if (!value) continue;
+	// A link's href is always a URL, relative ones included.
+	const linkPaths = openingTags(head, "link").map((link) => {
+		const href = attribute(link, "href");
 
-		const path = value.startsWith(`${siteUrl}/`)
-			? value.slice(siteUrl.length)
-			: value.startsWith("/") && !value.startsWith("//")
-				? value
-				: null;
+		return href && URL.canParse(href, site) ? local(new URL(href, site)) : null;
+	});
 
+	// Meta content is text unless it is clearly the site's own address.
+	const metaPaths = openingTags(head, "meta").map((meta) => {
+		const content = attribute(meta, "content") ?? "";
+		const isAddress =
+			content.startsWith(`${siteUrl}/`) ||
+			(content.startsWith("/") && !content.startsWith("//"));
+
+		return isAddress ? local(new URL(content, site)) : null;
+	});
+
+	for (const path of [...linkPaths, ...metaPaths]) {
 		if (path && path !== "/" && !path.startsWith("/assets/")) {
-			files.add(path.slice(1).split(/[?#]/)[0]);
+			files.add(path.slice(1));
 		}
 	}
 
