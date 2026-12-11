@@ -6,7 +6,7 @@ import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { findShellProblem } from "./src/app/shell-check";
+import { findShellProblem } from "./src/app/shell-check.ts";
 
 export default defineConfig({
 	resolve: { tsconfigPaths: true },
