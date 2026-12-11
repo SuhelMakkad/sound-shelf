@@ -25,8 +25,17 @@ import { useMotionPolicy } from "#/lib/motion-policy";
 export type HeroPart = "art" | "title" | "creator";
 
 let named: HTMLElement[] = [];
-/** The track a hero navigation is heading to, until its page lands. */
-let arrivingId: string | null = null;
+/** The hero navigation in flight: its track, and the path its link leads to. */
+let arriving: { trackId: string; pathname: string } | null = null;
+
+/**
+ * The router's request for a view transition on the next navigation it
+ * finishes loading. Links set it; the router clears it only when it starts
+ * a transition.
+ */
+interface TransitionRequest {
+	shouldViewTransition?: unknown;
+}
 
 function clearNames() {
 	for (const element of named) {
@@ -51,14 +60,52 @@ function nameParts(container: Element) {
 	}
 }
 
-function beginHero(trackId: string, source: Element | null) {
+/**
+ * Starts a hero navigation from the link the user clicked, naming the parts
+ * of its `data-hero-source` container. Links use `useHeroLink`.
+ */
+export function beginHero(trackId: string, link: HTMLAnchorElement) {
 	clearNames();
-	arrivingId = null;
+	arriving = null;
 
+	const source = link.closest("[data-hero-source]");
 	if (!source || !("startViewTransition" in document)) return;
 
 	nameParts(source);
-	arrivingId = trackId;
+	arriving = { trackId, pathname: link.pathname };
+}
+
+/**
+ * Hands the names over to the track page when the hero navigation lands
+ * there, taking them back from sources that stay on screen (the player bar).
+ */
+export function landHero(trackId: string, target: Element) {
+	if (arriving?.trackId !== trackId) return;
+
+	arriving = null;
+	clearNames();
+	nameParts(target);
+}
+
+/**
+ * Drops a hero navigation that can no longer morph, together with the
+ * router's request for its transition. Left in place, that request would
+ * animate whatever the router loads next, such as the page Back returns to.
+ */
+export function cancelHero(router: TransitionRequest) {
+	if (!arriving) return;
+
+	arriving = null;
+	clearNames();
+	router.shouldViewTransition = undefined;
+}
+
+/** A navigation that leads anywhere but the hero's page (Back, another link) cancels it. */
+export function heroNavigationStarted(
+	router: TransitionRequest,
+	pathname: string,
+) {
+	if (arriving && arriving.pathname !== pathname) cancelHero(router);
 }
 
 /**
@@ -66,7 +113,7 @@ function beginHero(trackId: string, source: Element | null) {
  * fade then: the view transition already moves the page.
  */
 export function isHeroArriving() {
-	return arrivingId !== null;
+	return arriving !== null;
 }
 
 /**
@@ -76,7 +123,7 @@ export function isHeroArriving() {
 export function useHeroLink(trackId: string) {
 	const { reduced } = useMotionPolicy();
 
-	function onClick(event: MouseEvent<HTMLElement>) {
+	function onClick(event: MouseEvent<HTMLAnchorElement>) {
 		// Modified clicks open a new tab or window; this page stays put.
 		const opensElsewhere =
 			event.button !== 0 ||
@@ -87,47 +134,50 @@ export function useHeroLink(trackId: string) {
 
 		if (reduced || event.defaultPrevented || opensElsewhere) return;
 
-		beginHero(trackId, event.currentTarget.closest("[data-hero-source]"));
+		beginHero(trackId, event.currentTarget);
 	}
 
 	// The router skips the transition where the browser has no support.
 	return { viewTransition: !reduced, onClick };
 }
 
-/**
- * Names the track page's hero parts when a hero navigation lands on it.
- * Runs before the browser captures the new page, and first takes the names
- * back from sources that stay on screen, like the player bar.
- */
+/** Names the track page's hero parts when a hero navigation lands on it. */
 export function useHeroTarget(
 	target: RefObject<HTMLElement | null>,
 	trackId: string,
 ) {
+	// Runs in the commit, before the browser captures the new page.
 	useLayoutEffect(() => {
-		if (arrivingId !== trackId || !target.current) return;
-
-		arrivingId = null;
-		clearNames();
-		nameParts(target.current);
+		if (target.current) landHero(trackId, target.current);
 	}, [target, trackId]);
 }
 
 /**
- * Ends a hero navigation that never reached its track page (an error, a
- * redirect, a newer navigation), so a source that stays on screen does not
- * keep its names. Mount once, inside the router.
+ * Cancels a hero navigation that cannot finish as one. Mount once, inside
+ * the router, where `pagePending` says the page area shows a loading
+ * skeleton.
  */
-export function useHeroCleanup() {
+export function useHeroLifecycle(pagePending: boolean) {
 	const router = useRouter();
 
-	useEffect(
-		() =>
-			router.subscribe("onResolved", () => {
-				if (arrivingId === null) return;
+	useEffect(() => {
+		const stopNavigating = router.subscribe("onBeforeNavigate", (event) =>
+			heroNavigationStarted(router, event.toLocation.pathname),
+		);
+		// Resolved without landing: an error, a not-found page, a redirect.
+		const stopResolving = router.subscribe("onResolved", () =>
+			cancelHero(router),
+		);
 
-				arrivingId = null;
-				clearNames();
-			}),
-		[router],
-	);
+		return () => {
+			stopNavigating();
+			stopResolving();
+		};
+	}, [router]);
+
+	// A skeleton replaced the clicked source before the browser could capture
+	// it, so there is nothing to morph from: the ordinary entrance runs instead.
+	useLayoutEffect(() => {
+		if (pagePending) cancelHero(router);
+	}, [pagePending, router]);
 }

@@ -165,7 +165,7 @@ function SearchResults({ search }: { search: AudioSearch }) {
 				<div
 					inert={isStandIn}
 					className={cn(
-						"transition-opacity duration-180 ease-out",
+						"transition-opacity duration-180 ease-out motion-reduce:duration-80",
 						isUpdating && "opacity-50 duration-120",
 					)}
 				>

@@ -21,6 +21,9 @@ const STACK = "grid *:[grid-area:1/1]";
  */
 export function IconSwap({ id, children, className }: SwapProps) {
 	const { ready, reduced } = useMotionPolicy();
+	// Explicit, because Motion reads the setting once per element, and the
+	// icon leaving may have mounted before reduced motion was turned on.
+	const shrink = reduced ? 1 : 0.6;
 
 	return (
 		<span className={cn(STACK, "place-items-center", className)}>
@@ -28,7 +31,7 @@ export function IconSwap({ id, children, className }: SwapProps) {
 				<m.span
 					key={id}
 					className="flex items-center justify-center"
-					initial={ready ? { opacity: 0, scale: 0.6 } : false}
+					initial={ready ? { opacity: 0, scale: shrink } : false}
 					animate={{
 						opacity: 1,
 						scale: 1,
@@ -38,7 +41,7 @@ export function IconSwap({ id, children, className }: SwapProps) {
 					}}
 					exit={{
 						opacity: 0,
-						scale: 0.6,
+						scale: shrink,
 						transition: reduced ? transition.reducedFade : transition.exit,
 					}}
 				>

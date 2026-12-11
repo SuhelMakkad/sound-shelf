@@ -3,7 +3,7 @@ import * as m from "motion/react-m";
 import { type ReactNode, useState } from "react";
 import {
 	isHeroArriving,
-	useHeroCleanup,
+	useHeroLifecycle,
 } from "#/features/audio/hero-transition";
 import { distance, transition } from "#/lib/motion";
 import { useMotionPolicy } from "#/lib/motion-policy";
@@ -29,12 +29,14 @@ function selectPageKey(state: {
  */
 export function PageTransition({ children }: { children: ReactNode }) {
 	const pageKey = useRouterState({ select: selectPageKey });
+	const pending = pageKey.endsWith(":pending");
 	const [shown, setShown] = useState({ key: pageKey, changed: false });
 	const { ready, reduced } = useMotionPolicy();
-	// A hero navigation is already animating the page as a view transition.
-	const animate = ready && shown.changed && !isHeroArriving();
+	// A hero navigation animates the page as a view transition, unless a
+	// skeleton shows first, which cancels it (see useHeroLifecycle).
+	const animate = ready && shown.changed && (pending || !isHeroArriving());
 
-	useHeroCleanup();
+	useHeroLifecycle(pending);
 
 	if (shown.key !== pageKey) setShown({ key: pageKey, changed: true });
 

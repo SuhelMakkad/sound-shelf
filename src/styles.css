@@ -266,6 +266,14 @@
     animation-delay: 0ms;
   }
 
+  /* A view transition that starts anyway (the setting changed mid-click)
+     finishes at once. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   /* Sheets, menus and tooltips (tw-animate enter/exit): fade only, briefly. */
   * {
     --tw-enter-translate-x: 0 !important;

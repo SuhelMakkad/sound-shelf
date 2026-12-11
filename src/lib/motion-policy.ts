@@ -1,5 +1,6 @@
-import { useReducedMotion } from "motion/react";
 import { useSyncExternalStore } from "react";
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 let ready = false;
 const listeners = new Set<() => void>();
@@ -13,6 +14,18 @@ function markReady() {
 	ready = true;
 
 	for (const listener of listeners) listener();
+}
+
+/** Whether the user asks for reduced motion right now. */
+export function prefersReducedMotion() {
+	return window.matchMedia(REDUCED_MOTION).matches;
+}
+
+function subscribeToReducedMotion(listener: () => void) {
+	const query = window.matchMedia(REDUCED_MOTION);
+	query.addEventListener("change", listener);
+
+	return () => query.removeEventListener("change", listener);
 }
 
 function subscribe(listener: () => void) {
@@ -50,7 +63,12 @@ export function loadMotionFeatures() {
  */
 export function useMotionPolicy() {
 	const isReady = useSyncExternalStore(subscribe, isMotionReady, () => false);
-	const reduced = useReducedMotion() ?? false;
+	// Follows the setting live; Motion's own hook reads it once per mount.
+	const reduced = useSyncExternalStore(
+		subscribeToReducedMotion,
+		prefersReducedMotion,
+		() => false,
+	);
 
 	return { ready: isReady, reduced };
 }

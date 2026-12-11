@@ -134,6 +134,9 @@ function TabLink({
 	/** Null until the library is read from storage. */
 	count: number | null;
 }) {
+	// Motion reads reduced motion once per element; the pill stays mounted.
+	const { reduced } = useMotionPolicy();
+
 	return (
 		<Link
 			to="/library"
@@ -155,7 +158,7 @@ function TabLink({
 					layoutId="selected-section"
 					aria-hidden
 					className="absolute -inset-px rounded-full bg-foreground"
-					transition={spring.pill}
+					transition={reduced ? { duration: 0 } : spring.pill}
 				/>
 			)}
 

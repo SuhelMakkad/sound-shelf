@@ -19,6 +19,9 @@ export function AnimatedNumber({
 	const [previous, setPrevious] = useState(value);
 	const [direction, setDirection] = useState<1 | -1>(1);
 	const { ready, reduced } = useMotionPolicy();
+	// Explicit, because Motion reads the setting once per element, and the
+	// number leaving may have mounted before reduced motion was turned on.
+	const roll = reduced ? 0 : distance.swap;
 
 	if (value !== previous) {
 		setDirection(value > previous ? 1 : -1);
@@ -36,7 +39,7 @@ export function AnimatedNumber({
 						variants={{
 							enter: (dir: number) => ({
 								opacity: 0,
-								y: dir * distance.swap,
+								y: dir * roll,
 							}),
 							center: {
 								opacity: 1,
@@ -47,7 +50,7 @@ export function AnimatedNumber({
 							},
 							exit: (dir: number) => ({
 								opacity: 0,
-								y: -dir * distance.swap,
+								y: -dir * roll,
 								transition: reduced ? transition.reducedFade : transition.exit,
 							}),
 						}}

@@ -14,6 +14,7 @@ import {
 } from "#/components/ui/sheet";
 import { LikeButton } from "#/features/library/components/like-button";
 import { spring } from "#/lib/motion";
+import { useMotionPolicy } from "#/lib/motion-policy";
 import {
 	displayCreator,
 	displaySource,
@@ -111,6 +112,8 @@ export function NowPlayingSheet({
 	const queueLength = usePlayerState((state) => state.queue.length);
 	const isPaused = usePlayerState((state) => state.status === "paused");
 	const close = () => onOpenChange(false);
+	// Motion reads reduced motion once per element; this one stays mounted.
+	const { reduced } = useMotionPolicy();
 
 	if (!track) return null;
 
@@ -141,7 +144,7 @@ export function NowPlayingSheet({
 						<m.div
 							className="mx-auto w-full max-w-72"
 							initial={false}
-							animate={{ scale: isPaused ? 0.92 : 1 }}
+							animate={{ scale: isPaused && !reduced ? 0.92 : 1 }}
 							transition={spring.artwork}
 						>
 							<ArtworkSwap
