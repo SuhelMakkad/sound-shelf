@@ -151,15 +151,21 @@ jobs:
             curl -fsS "${retry[@]}" -o /dev/null -w '%header{x-robots-tag}' "$PRODUCTION_URL$1"
           }
 
+          # A noindex or none directive, alone or after a crawler's name
+          # ("googlebot: none"), but not max-image-preview:none.
+          excludes_indexing() {
+            grep -qiE '(^|,|:[[:space:]])[[:space:]]*(noindex|none)[[:space:]]*(,|$)' <<<"$1"
+          }
+
           search_robots="$(robots_header "/search?q=rain")"
           home_robots="$(robots_header /)"
 
-          if ! grep -qi noindex <<<"$search_robots"; then
+          if ! excludes_indexing "$search_robots"; then
             echo "::error::/search returned X-Robots-Tag '$search_robots', expected noindex"
             exit 1
           fi
 
-          if grep -qi noindex <<<"$home_robots"; then
+          if excludes_indexing "$home_robots"; then
             echo "::error::/ returned X-Robots-Tag '$home_robots'"
             exit 1
           fi

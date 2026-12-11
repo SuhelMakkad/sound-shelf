@@ -155,6 +155,6 @@ Search tips: use 1–4 keywords ("rain window", "calm piano"); every word must m
 
 ## Licensing
 
-Check each track's license before reuse, and credit the creator when the license requires it (every license except CC0 and the public domain mark). Non-commercial (NC) licenses forbid commercial use, no-derivatives (ND) licenses forbid sharing adapted versions, and Sampling+ licenses allow only sampling and creative remixes. Openverse: https://openverse.org
+Check each track's license before reuse, and credit the creator when the license requires it (every license except CC0 and the public domain mark). Non-commercial (NC) licenses forbid commercial use, no-derivatives (ND) licenses forbid sharing adapted versions. Sampling+ allows sampling and creative remixes, but not for advertising, and sharing the whole work only non-commercially; NC Sampling+ allows all of these only non-commercially. Openverse: https://openverse.org
 `;
 }

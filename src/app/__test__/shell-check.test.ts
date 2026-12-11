@@ -74,6 +74,8 @@ describe("findShellHeadProblem", () => {
 		['<meta name="robots" content="nofollow" data-shell-seo=""/>', "links"],
 		['<meta name="googlebot" content="noindex"/>', "googlebot"],
 		['<meta name="bingbot" content="max-snippet:-1, none"/>', "bingbot"],
+		['<link rel="icon" href="favicon.ico"/>', "relative address"],
+		['<link rel="manifest" href="./site.webmanifest"/>', "relative address"],
 		['<meta property="og:title" content="Home"/>', "without data-shell-seo"],
 		['<meta name="twitter:title" content="Home"/>', "without data-shell-seo"],
 		[
@@ -129,17 +131,13 @@ describe("shellLocalFiles", () => {
 		]);
 	});
 
-	it("resolves relative links, and reads meta text as text", () => {
+	it("decodes the site's addresses, and reads meta text as text", () => {
 		const head = headWith(
-			'<link rel="icon" href="favicon.ico"/>',
-			'<link rel="apple-touch-icon" href="./icons/touch%20icon.png"/>',
+			'<link rel="apple-touch-icon" href="/icons/touch%20icon.png"/>',
 			'<link rel="icon" href="data:image/png;base64,AAAA"/>',
 			'<meta name="application-name" content="Sound Shelf"/>',
 		);
 
-		expect(shellLocalFiles(head, SITE)).toEqual([
-			"favicon.ico",
-			"icons/touch icon.png",
-		]);
+		expect(shellLocalFiles(head, SITE)).toEqual(["icons/touch icon.png"]);
 	});
 });

@@ -127,6 +127,19 @@ export function findShellHeadProblem(html: string): string | null {
 		return "The prerendered SPA shell sets og:url, which every page would inherit. Only page routes may set it.";
 	}
 
+	// The shell is served at every depth, so "favicon.ico" would be
+	// /audio/favicon.ico on a track page: links must be absolute or start
+	// at the root.
+	const relative = links.find((link) => {
+		const href = attribute(link, "href");
+
+		return href !== undefined && !/^([a-z][a-z\d+.-]*:|\/)/i.test(href);
+	});
+
+	if (relative) {
+		return `The prerendered SPA shell has ${relative}, whose relative address resolves differently at every URL. Start it with "/".`;
+	}
+
 	const exclusion = metas.find(isExclusion);
 
 	if (exclusion) {
@@ -184,24 +197,20 @@ export function shellLocalFiles(html: string, siteUrl: string) {
 	const local = (url: URL) =>
 		url.origin === site.origin ? decodeURIComponent(url.pathname) : null;
 
-	// A link's href is always a URL, relative ones included.
-	const linkPaths = openingTags(head, "link").map((link) => {
-		const href = attribute(link, "href");
-
-		return href && URL.canParse(href, site) ? local(new URL(href, site)) : null;
-	});
-
-	// Meta content is text unless it is clearly the site's own address.
-	const metaPaths = openingTags(head, "meta").map((meta) => {
-		const content = attribute(meta, "content") ?? "";
+	// Only the site's own addresses count: meta content is mostly text, and
+	// findShellHeadProblem rejects relative links.
+	const paths = [
+		...openingTags(head, "link").map((link) => attribute(link, "href")),
+		...openingTags(head, "meta").map((meta) => attribute(meta, "content")),
+	].map((value = "") => {
 		const isAddress =
-			content.startsWith(`${siteUrl}/`) ||
-			(content.startsWith("/") && !content.startsWith("//"));
+			value.startsWith(`${siteUrl}/`) ||
+			(value.startsWith("/") && !value.startsWith("//"));
 
-		return isAddress ? local(new URL(content, site)) : null;
+		return isAddress ? local(new URL(value, site)) : null;
 	});
 
-	for (const path of [...linkPaths, ...metaPaths]) {
+	for (const path of paths) {
 		if (path && path !== "/" && !path.startsWith("/assets/")) {
 			files.add(path.slice(1));
 		}

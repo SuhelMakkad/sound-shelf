@@ -52,11 +52,11 @@ describe("trackDescription", () => {
 		],
 		[
 			{ license: "sampling+", license_version: "1.0" },
-			"Licensed Sampling+: sampling and remixes only, with credit, no advertising",
+			"Licensed Sampling+: sample or remix with credit, not for advertising; share the whole work non-commercially only",
 		],
 		[
 			{ license: "nc-sampling+", license_version: "1.0" },
-			"Licensed NC Sampling+: sampling and remixes only, with credit, non-commercial only",
+			"Licensed NC Sampling+: sample, remix or share with credit, non-commercial only",
 		],
 		[{ license: "mystery" }, "Licensed CC MYSTERY 4.0: check it before reuse"],
 	])("describes %o", (license, sentence) => {
@@ -74,13 +74,18 @@ describe("trackDescription", () => {
 		"by-nc-nd",
 		"sampling+",
 		"nc-sampling+",
-	])("keeps every %s restriction when a long title is clipped", (license) => {
+	])("keeps every %s restriction at every clip boundary", (license) => {
+		// Titles of every length move the clip across the whole license
+		// sentence, with tags after it; creators push past the limit alone.
 		const tracks = [
-			makeTrack({
-				license,
-				title: "A gentle ambient piano recording",
-				creator: "An Independent Artist",
-			}),
+			...Array.from({ length: 140 }, (_, size) =>
+				makeTrack({
+					license,
+					title: "a".repeat(size + 1),
+					creator: null,
+					tags: [{ name: "rain", accuracy: null }],
+				}),
+			),
 			makeTrack({
 				license,
 				title: "Rain ".repeat(40),
@@ -91,8 +96,20 @@ describe("trackDescription", () => {
 		for (const track of tracks) {
 			const [description] = metaValue(trackHead(track).meta, "description");
 
-			expect(description).toContain(`${licenseSentence(track)}.`);
+			expect(description).toContain(licenseSentence(track));
 		}
+	});
+
+	it("promises nothing about reuse when the license itself would be clipped", () => {
+		const track = makeTrack({
+			license: "x".repeat(200),
+			title: "Wind",
+			creator: null,
+		});
+
+		expect(trackDescription(track)).toMatch(
+			/^Check the license before reuse\. Listen to “Wind”/,
+		);
 	});
 
 	it("names sounds, recordings and pronunciations by what they are", () => {
@@ -159,14 +176,24 @@ describe("trackHead", () => {
 		expect(metaValue(meta, "music:duration")).toEqual([]);
 	});
 
-	it("leaves a loading or failed track's robots policy to the error page", () => {
+	it("gives only a loaded track its tags", () => {
 		const track = makeTrack({ id: "abc" });
+		const loaderData = { track };
+		const titleOnly = { meta: [{ title: "Track · Sound Shelf" }], links: [] };
 
-		expect(trackPageHead(track)).toEqual(trackHead(track));
-		expect(trackPageHead(undefined)).toEqual({
-			meta: [{ title: "Track · Sound Shelf" }],
-			links: [],
-		});
+		expect(trackPageHead({ status: "success", loaderData })).toEqual(
+			trackHead(track),
+		);
+
+		// A failed match can keep its loader data; the error page owns its
+		// robots policy.
+		for (const match of [
+			{ status: "pending" as const },
+			{ status: "notFound" as const },
+			{ status: "error" as const, loaderData },
+		]) {
+			expect(trackPageHead(match)).toEqual(titleOnly);
+		}
 	});
 
 	it("keeps sensitive tracks and their artwork out of results", () => {

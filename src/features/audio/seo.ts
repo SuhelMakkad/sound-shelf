@@ -17,7 +17,7 @@ import {
 } from "#/lib/openverse";
 import {
 	audioMimeType,
-	DESCRIPTION_LIMIT,
+	clipDescription,
 	type Meta,
 	pageHead,
 	SOCIAL_IMAGE,
@@ -66,12 +66,13 @@ export function licenseSentence(track: Audio) {
 	if (code === "pdm")
 		return "Public domain: free for any use, no credit needed";
 
-	// Sampling+ allows sampling and creative remixes, never plain reuse.
+	// Sampling+ allows sampling and creative remixes, even commercially, but
+	// not for advertising, and sharing the whole work only non-commercially.
 	if (code === "sampling+")
-		return `Licensed ${name}: sampling and remixes only, with credit, no advertising`;
+		return `Licensed ${name}: sample or remix with credit, not for advertising; share the whole work non-commercially only`;
 
 	if (code === "nc-sampling+")
-		return `Licensed ${name}: sampling and remixes only, with credit, non-commercial only`;
+		return `Licensed ${name}: sample, remix or share with credit, non-commercial only`;
 
 	if (!isKnownLicense(code)) return `Licensed ${name}: check it before reuse`;
 
@@ -90,10 +91,11 @@ function byCreator(track: Audio) {
 }
 
 /**
- * What the track is and what its license allows. Search engines clip the
- * description near DESCRIPTION_LIMIT characters, so when a long title or
- * creator leaves no room for both sentences, the license goes first: a clip
- * must never keep the permission and drop the restriction after it.
+ * What the track is and what its license allows. Search engines show about
+ * DESCRIPTION_LIMIT characters, and a clip must never keep a license's
+ * permission while dropping a restriction after it. So the license sentence
+ * goes first when the track's name leaves it no room, and when even that
+ * would be clipped, the description promises nothing about reuse.
  */
 export function trackDescription(track: Audio) {
 	const length = spokenLength(track.duration);
@@ -101,14 +103,20 @@ export function trackDescription(track: Audio) {
 	const tags = uniqueTagNames(track, 5);
 
 	const about = `Listen to “${displayTitle(track)}”${byCreator(track)}, ${withArticle(kind)} from ${displaySource(track.source)}.`;
-	const license = `${licenseSentence(track)}.`;
+	const license = licenseSentence(track);
 	const tagList = tags.length ? `Tags: ${tags.join(", ")}.` : "";
 
-	const fits = `${about} ${license}`.length <= DESCRIPTION_LIMIT;
+	const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
+	const keepsLicense = (text: string) =>
+		clipDescription(text).includes(license);
 
-	return (fits ? [about, license, tagList] : [license, about, tagList])
-		.filter(Boolean)
-		.join(" ");
+	const natural = join(about, `${license}.`, tagList);
+	if (keepsLicense(natural)) return natural;
+
+	const licenseFirst = join(`${license}.`, about, tagList);
+	if (keepsLicense(licenseFirst)) return licenseFirst;
+
+	return join("Check the license before reuse.", about, tagList);
 }
 
 export function trackTitle(track: Audio) {
@@ -151,13 +159,28 @@ export function trackHead(track: Audio) {
 	});
 }
 
+/** The parts of a route match the track route's head reads. */
+export interface TrackMatch {
+	status: "pending" | "success" | "error" | "notFound";
+	loaderData?: { track: Audio };
+}
+
 /**
- * The track route's head. Until the track loads there is only a title: if
- * it fails to load, NotFound or RouteError marks the page noindex, and a
- * second robots tag here would only repeat it. A slow load stays indexable.
+ * The track route's head, from its match. Only a loaded track gets the
+ * track's tags: a match that failed after its loader ran (a page chunk that
+ * would not load) keeps its loader data, so that is not enough. Otherwise
+ * there is only a title, and NotFound or RouteError marks the page noindex:
+ * a second robots tag here would only repeat it, and a slow load stays
+ * indexable.
+ *
+ * An address that goes on past the track's id (/audio/<id>/more) still
+ * renders the track, since the track page has no outlet for the router's
+ * not-found page, so it keeps the track's tags and canonical address.
  */
-export function trackPageHead(track: Audio | undefined) {
-	if (track) return trackHead(track);
+export function trackPageHead(match: TrackMatch) {
+	if (match.status === "success" && match.loaderData) {
+		return trackHead(match.loaderData.track);
+	}
 
 	return { meta: [{ title: "Track · Sound Shelf" }] as Meta[], links: [] };
 }
