@@ -1,5 +1,6 @@
 import { useHydrated, useMatch } from "@tanstack/react-router";
 import type { ComponentType } from "react";
+import type { ShellRoute } from "#/app/shell-check";
 import { PagePending } from "#/components/feedback/page-pending";
 import { TrackPageSkeleton } from "#/features/audio/components/track-page-skeleton";
 import { DiscoverSkeleton } from "#/features/discover/components/discover-skeleton";
@@ -10,7 +11,7 @@ import { SearchPageSkeleton } from "#/features/search/components/search-skeleton
  * Each page's loading skeleton, by route id and by the shell route name that
  * `SHELL_SCRIPT` (shell-markers.ts) gives it.
  */
-const SKELETONS: Record<string, { shell: string; Page: ComponentType }> = {
+const SKELETONS: Record<string, { shell: ShellRoute; Page: ComponentType }> = {
 	"/": { shell: "discover", Page: DiscoverSkeleton },
 	"/search": { shell: "search", Page: SearchPageSkeleton },
 	"/audio/$id": { shell: "track", Page: TrackPageSkeleton },
