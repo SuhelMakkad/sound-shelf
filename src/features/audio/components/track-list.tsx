@@ -80,7 +80,12 @@ export function TrackList({
 	});
 
 	return (
-		<ol className={cn("flex flex-col gap-0.5", className)}>
+		<ol
+			className={cn(
+				"@container flex flex-col divide-y divide-border/70 overflow-hidden rounded-2xl border bg-card/45",
+				className,
+			)}
+		>
 			{animateRemovals ? (
 				<AnimatePresence initial={false}>{rows}</AnimatePresence>
 			) : (
@@ -128,15 +133,21 @@ export function TrackListSkeleton({
 	return (
 		<output
 			aria-label="Loading tracks"
-			className={cn("flex flex-col gap-0.5", className)}
+			className={cn(
+				"@container flex flex-col divide-y divide-border/70 overflow-hidden rounded-2xl border bg-card/45",
+				className,
+			)}
 		>
 			{Array.from({ length: rows }, (_, index) => (
 				<div
 					// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
 					key={index}
-					className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-2 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] sm:gap-4"
+					className="track-row"
 				>
-					<Skeleton className="size-12 rounded-lg" />
+					<div className="flex items-center gap-4">
+						<Skeleton className="hidden size-9 rounded-full @min-[48rem]:block" />
+						<Skeleton className="size-12 rounded-lg" />
+					</div>
 
 					<div className="min-w-0">
 						<SkeletonText
@@ -147,8 +158,9 @@ export function TrackListSkeleton({
 						/>
 					</div>
 
-					<Skeleton className="hidden h-6 w-16 rounded-full md:block" />
-					<SkeletonText className="hidden w-12 sm:flex" />
+					<SkeletonText className="hidden w-20 @min-[48rem]:flex" />
+					<Skeleton className="hidden h-6 w-16 rounded-full @min-[38rem]:block" />
+					<SkeletonText className="hidden w-12 @min-[30rem]:flex" />
 					<span className="size-9" />
 				</div>
 			))}

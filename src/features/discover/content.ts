@@ -2,8 +2,8 @@ import {
 	AudioWaveform,
 	Bird,
 	CloudRain,
+	Disc3,
 	Guitar,
-	Headphones,
 	Languages,
 	type LucideIcon,
 	Mic,
@@ -15,12 +15,12 @@ import type { AudioSearch } from "#/lib/openverse";
 /** One-tap searches under the hero search box. They cost nothing until tapped. */
 export const QUICK_SEARCHES = [
 	"Rain",
-	"Piano",
 	"Lo-fi",
+	"Piano",
+	"Ocean waves",
 	"Birdsong",
 	"Ambient",
 	"Synthwave",
-	"Ocean waves",
 	"Footsteps",
 	"Thunder",
 	"Acoustic guitar",
@@ -30,7 +30,7 @@ export interface Topic {
 	title: string;
 	description: string;
 	icon: LucideIcon;
-	hue: number;
+	image: string;
 	search: AudioSearch;
 }
 
@@ -40,66 +40,66 @@ export interface Topic {
  */
 export const TOPICS: Topic[] = [
 	{
-		title: "Rain & storms",
-		description: "Downpours, drizzle and distant thunder",
-		icon: CloudRain,
-		hue: 230,
-		search: { q: "rain", source: "freesound" },
-	},
-	{
-		title: "Nature & wildlife",
+		title: "Nature",
 		description: "Forests, birds, rivers and wind",
 		icon: Trees,
-		hue: 150,
+		image: "nature",
 		search: { q: "nature", source: "freesound" },
 	},
 	{
-		title: "Independent music",
+		title: "Music",
 		description: "Thousands of artists on Jamendo",
-		icon: Headphones,
-		hue: 25,
+		icon: Disc3,
+		image: "music",
 		search: { category: "music", source: "jamendo" },
+	},
+	{
+		title: "Rain & storms",
+		description: "Downpours, drizzle and distant thunder",
+		icon: CloudRain,
+		image: "rain",
+		search: { q: "rain", source: "freesound" },
+	},
+	{
+		title: "Ambient",
+		description: "Long, calm pieces to drift away to",
+		icon: Moon,
+		image: "ambient",
+		search: { q: "ambient", length: "long" },
 	},
 	{
 		title: "Sound effects",
 		description: "Short hits, foley and UI sounds",
 		icon: AudioWaveform,
-		hue: 320,
+		image: "effects",
 		search: { q: "effect", source: "freesound", length: "shortest" },
 	},
 	{
-		title: "Sleep & ambient",
-		description: "Long, calm pieces to drift away to",
-		icon: Moon,
-		hue: 270,
-		search: { q: "ambient", length: "long" },
+		title: "Voices",
+		description: "Speeches, readings and archives",
+		icon: Mic,
+		image: "voice",
+		search: { q: "speech", source: "wikimedia_audio" },
 	},
 	{
 		title: "Guitar",
 		description: "Acoustic, electric and everything between",
 		icon: Guitar,
-		hue: 45,
+		image: "guitar",
 		search: { q: "guitar", category: "music" },
 	},
 	{
 		title: "Birdsong",
 		description: "Dawn choruses and field recordings",
 		icon: Bird,
-		hue: 100,
+		image: "birds",
 		search: { q: "birdsong" },
-	},
-	{
-		title: "Voices & history",
-		description: "Speeches, readings and archives",
-		icon: Mic,
-		hue: 200,
-		search: { q: "speech", source: "wikimedia_audio" },
 	},
 	{
 		title: "Pronunciations",
 		description: "Hear how words are spoken",
 		icon: Languages,
-		hue: 0,
+		image: "speech",
 		search: { category: "pronunciation" },
 	},
 ];

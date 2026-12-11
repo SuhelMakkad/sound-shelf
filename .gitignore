@@ -11,3 +11,6 @@ dist-ssr
 .vinxi
 __unconfig*
 todos.json
+
+# Raw artwork exports (optimized versions live in public/images)
+/generated_images/

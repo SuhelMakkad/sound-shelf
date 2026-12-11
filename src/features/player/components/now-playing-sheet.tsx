@@ -152,11 +152,7 @@ export function NowPlayingSheet({
 								id={track.id}
 								className="w-full overflow-hidden rounded-2xl shadow-lg"
 							>
-								<Artwork
-									track={track}
-									className="w-full"
-									iconClassName="size-1/3"
-								/>
+								<Artwork track={track} className="w-full" />
 							</ArtworkSwap>
 						</m.div>
 

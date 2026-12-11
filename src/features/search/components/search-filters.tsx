@@ -49,7 +49,7 @@ function FilterTrigger({
 				variant="outline"
 				size="sm"
 				className={cn(
-					"rounded-full bg-transparent font-medium data-[state=open]:bg-accent",
+					"rounded-full bg-transparent font-medium data-[state=open]:bg-accent max-sm:gap-1 max-sm:text-[13px] max-sm:has-[>svg]:px-2",
 					active &&
 						"border-primary/50 bg-primary/10 text-foreground hover:bg-primary/15 dark:bg-primary/10",
 				)}
@@ -175,7 +175,7 @@ export function SearchFilters({
 	const activeCount = countActiveFilters(search);
 
 	return (
-		<fieldset className="flex flex-wrap items-center gap-2">
+		<fieldset className="flex flex-wrap items-center gap-1.5 sm:gap-2">
 			<legend className="sr-only">Filters</legend>
 			<SingleSelectFilter
 				label="Source"

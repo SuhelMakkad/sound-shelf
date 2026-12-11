@@ -1,56 +1,37 @@
-import { AudioWaveform, Mic, Music } from "lucide-react";
 import { useState } from "react";
 import { type Audio, isSensitive } from "#/lib/openverse";
 import { cn } from "#/lib/utils";
 
-function hueFromId(id: string) {
+/** Pick a stable square from the 4 × 4 sheet of abstract sleeve designs. */
+function coverStyle(id: string) {
 	let hash = 0;
 	for (let i = 0; i < id.length; i++)
 		hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
 
-	return hash % 360;
-}
-
-function SourceIcon({
-	source,
-	className,
-}: {
-	source: string | null;
-	className?: string;
-}) {
-	if (source === "freesound") return <AudioWaveform className={className} />;
-	if (source === "wikimedia_audio") return <Mic className={className} />;
-
-	return <Music className={className} />;
+	const column = (hash >>> 16) % 4;
+	const row = Math.floor(hash / 4) % 4;
+	return {
+		backgroundPosition: `${(column / 3) * 100}% ${(row / 3) * 100}%`,
+		filter: `hue-rotate(${hash % 360}deg)`,
+	};
 }
 
 interface ArtworkProps {
-	track: Pick<Audio, "id" | "thumbnail" | "source"> &
+	track: Pick<Audio, "id" | "thumbnail"> &
 		Partial<Pick<Audio, "mature" | "unstable__sensitivity">>;
 	className?: string;
-	iconClassName?: string;
-	/** Above-the-fold artwork loads at once instead of lazily. */
 	loading?: "eager" | "lazy";
-	/** Marks the artwork as a hero part; see hero-transition.ts. */
 	"data-hero"?: string;
 }
 
-/**
- * Track artwork. Most Freesound and Wikimedia items have no thumbnail, so
- * they get a gradient generated from the track id: stable and distinct.
- * Tracks flagged as sensitive get the gradient too, never their image.
- */
+/** Missing, broken and sensitive artwork always gets a local cover. */
 export function Artwork({
 	track,
 	className,
-	iconClassName,
 	loading = "lazy",
 	"data-hero": hero,
 }: ArtworkProps) {
-	// Remember which URL failed, so a persistent artwork slot (the player)
-	// still tries the next track's image.
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-	const hue = hueFromId(track.id);
 	const src = isSensitive(track) ? null : track.thumbnail;
 
 	return (
@@ -60,9 +41,6 @@ export function Artwork({
 				"relative aspect-square shrink-0 overflow-hidden bg-muted",
 				className,
 			)}
-			style={{
-				background: `linear-gradient(135deg, oklch(0.62 0.14 ${hue}), oklch(0.38 0.11 ${(hue + 50) % 360}))`,
-			}}
 		>
 			{src && src !== failedSrc ? (
 				<img
@@ -74,12 +52,11 @@ export function Artwork({
 					className="size-full object-cover"
 				/>
 			) : (
-				<div className="flex size-full items-center justify-center text-white/80">
-					<SourceIcon
-						source={track.source}
-						className={cn("size-[38%]", iconClassName)}
-					/>
-				</div>
+				<span
+					aria-hidden="true"
+					className="absolute -inset-[2%] bg-[url('/images/covers.webp')] bg-size-[400%]"
+					style={coverStyle(track.id)}
+				/>
 			)}
 		</div>
 	);

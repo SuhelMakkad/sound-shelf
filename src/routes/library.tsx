@@ -89,18 +89,19 @@ function LibraryPage() {
 	if (shownTab.tab !== tab) setShownTab({ tab, changed: true });
 
 	return (
-		<div className="page pt-8 sm:pt-10">
-			<header className="mb-6">
-				<h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+		<div className="page inner-page">
+			<header className="page-banner library-banner mb-6">
+				<h1 className="font-display text-4xl font-bold tracking-[-0.045em] sm:text-5xl">
 					Your library
 				</h1>
-				<p className="mt-1 text-sm text-muted-foreground">
-					Saved on this device only. Clearing your browser data removes it.
+				<p className="mt-3 max-w-[25rem] text-sm text-balance sm:text-base">
+					Your likes and listening history are saved on this device until you
+					clear your browser data.
 				</p>
 			</header>
 
 			<LayoutGroup id="library-sections">
-				<nav aria-label={SECTIONS_LABEL} className="mb-6 flex gap-2">
+				<nav aria-label={SECTIONS_LABEL} className="mb-6 flex flex-wrap gap-2">
 					<TabLink
 						tab="liked"
 						active={tab === "liked"}
@@ -156,9 +157,9 @@ function TabLink({
 			activeOptions={{ exact: true }}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"relative inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold text-muted-foreground transition-[color,background-color,border-color] duration-200 ease-out hover:bg-accent hover:text-foreground",
+				"relative inline-flex h-10 items-center rounded-full border px-3 text-sm font-semibold sm:px-4 text-muted-foreground transition-[color,background-color,border-color] duration-200 ease-out hover:bg-accent hover:text-foreground",
 				active &&
-					"border-transparent text-background hover:bg-transparent hover:text-background",
+					"border-transparent text-primary-foreground hover:bg-transparent hover:text-primary-foreground",
 			)}
 		>
 			{/* One pill slides between the sections. */}
@@ -166,7 +167,7 @@ function TabLink({
 				<m.span
 					layoutId="selected-section"
 					aria-hidden
-					className="absolute -inset-px rounded-full bg-foreground"
+					className="absolute -inset-px rounded-full bg-primary"
 					transition={reduced ? { duration: 0 } : spring.pill}
 				/>
 			)}
@@ -204,8 +205,8 @@ function LikedTracks() {
 						title="No liked tracks yet"
 						description="Tap the heart on any track to keep it here."
 						action={
-							<Button asChild variant="outline" className="rounded-full">
-								<Link to="/">Discover something</Link>
+							<Button asChild className="mt-2 rounded-full">
+								<Link to="/">Explore sounds</Link>
 							</Button>
 						}
 					/>

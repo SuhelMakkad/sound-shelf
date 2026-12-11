@@ -141,7 +141,6 @@ function TrackPage() {
 						loading="eager"
 						track={track}
 						className="w-full max-w-60 rounded-2xl shadow-2xl ring-1 ring-border sm:max-w-none"
-						iconClassName="size-1/3"
 					/>
 					<TrackHeader track={track} queue={queue} context={context} />
 				</section>

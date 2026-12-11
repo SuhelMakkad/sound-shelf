@@ -34,90 +34,80 @@ function AiPage() {
 	const guides = clientGuides(endpoint);
 
 	return (
-		<div className="ambient-glow">
-			<div className="page flex flex-col gap-12 pt-12 sm:pt-16">
-				<header className="max-w-3xl">
-					<p className="mb-3 text-xs font-bold tracking-[0.2em] text-primary uppercase">
-						For AI agents · Model Context Protocol
-					</p>
-					<h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl">
-						Use Sound Shelf with AI
-					</h1>
-					<p className="mt-4 text-base text-pretty text-muted-foreground sm:text-lg">
-						Connect Claude, ChatGPT, Cursor or any MCP client, then ask for the
-						sound you need. Your assistant searches millions of openly licensed
-						songs, effects and recordings, and brings back listen links, license
-						terms and attribution.
-					</p>
-				</header>
+		<div className="page inner-page flex flex-col gap-7 sm:gap-9">
+			<header className="page-banner ai-banner">
+				<h1 className="font-display text-4xl leading-[1.05] font-bold tracking-[-0.045em] text-balance sm:text-5xl">
+					Use Sound Shelf with AI
+				</h1>
+				<p className="mt-3 max-w-[35rem] text-pretty sm:text-lg">
+					Connect Claude, ChatGPT, Cursor or another MCP client to find audio,
+					check licenses and get ready-to-use credits.
+				</p>
+			</header>
 
-				<EndpointCard endpoint={endpoint} />
+			<EndpointCard endpoint={endpoint} />
 
-				<section aria-labelledby="connect-heading">
+			<section aria-labelledby="connect-heading">
+				<h2
+					id="connect-heading"
+					className="mb-1 font-display text-2xl font-semibold tracking-tight"
+				>
+					Connect your assistant
+				</h2>
+				<p className="mb-5 text-sm text-muted-foreground">
+					Pick your client and paste one line.
+				</p>
+				<ClientPicker guides={guides} />
+			</section>
+
+			<div className="grid gap-10 lg:grid-cols-2">
+				<section aria-labelledby="prompts-heading">
 					<h2
-						id="connect-heading"
-						className="mb-1 font-display text-2xl font-semibold tracking-tight"
+						id="prompts-heading"
+						className="mb-4 font-display text-2xl font-semibold tracking-tight"
 					>
-						Connect your assistant
+						Try asking
 					</h2>
-					<p className="mb-5 text-sm text-muted-foreground">
-						Pick your client and paste one line.
-					</p>
-					<ClientPicker guides={guides} />
+					<ul className="flex flex-col gap-2">
+						{EXAMPLE_PROMPTS.map((prompt, index) => (
+							<li
+								key={prompt}
+								className="flex items-center gap-3 rounded-xl border bg-card py-2 pr-2 pl-4 text-sm"
+							>
+								<Sparkles className="size-4 shrink-0 text-primary" />
+								<span className="flex-1">{prompt}</span>
+								<CopyButton
+									text={prompt}
+									label="Copy this prompt"
+									snippet={`prompt:${index + 1}`}
+								/>
+							</li>
+						))}
+					</ul>
 				</section>
 
-				<div className="grid gap-10 lg:grid-cols-2">
-					<section aria-labelledby="prompts-heading">
-						<h2
-							id="prompts-heading"
-							className="mb-4 font-display text-2xl font-semibold tracking-tight"
-						>
-							Try asking
-						</h2>
-						<ul className="flex flex-col gap-2">
-							{EXAMPLE_PROMPTS.map((prompt, index) => (
-								<li
-									key={prompt}
-									className="flex items-center gap-3 rounded-xl border bg-card py-2 pr-2 pl-4 text-sm"
-								>
-									<Sparkles className="size-4 shrink-0 text-primary" />
-									<span className="flex-1">{prompt}</span>
-									<CopyButton
-										text={prompt}
-										label="Copy this prompt"
-										snippet={`prompt:${index + 1}`}
-									/>
-								</li>
-							))}
-						</ul>
-					</section>
-
-					<section aria-labelledby="tools-heading">
-						<h2
-							id="tools-heading"
-							className="mb-4 font-display text-2xl font-semibold tracking-tight"
-						>
-							What your assistant can do
-						</h2>
-						<dl className="flex flex-col gap-4">
-							{TOOL_GUIDE.map((tool) => (
-								<div key={tool.name}>
-									<dt className="font-mono text-sm font-semibold">
-										{tool.name}
-									</dt>
-									<dd className="mt-0.5 text-sm text-muted-foreground">
-										{tool.summary}
-									</dd>
-								</div>
-							))}
-						</dl>
-						<p className="mt-6 text-sm text-pretty text-muted-foreground">
-							Results come from titles and tags, so listen before you choose.
-							Each track keeps its own license: credit the creator when it asks
-							for it.
-						</p>
-					</section>
-				</div>
+				<section aria-labelledby="tools-heading">
+					<h2
+						id="tools-heading"
+						className="mb-4 font-display text-2xl font-semibold tracking-tight"
+					>
+						What your assistant can do
+					</h2>
+					<dl className="flex flex-col gap-4">
+						{TOOL_GUIDE.map((tool) => (
+							<div key={tool.name}>
+								<dt className="font-mono text-sm font-semibold">{tool.name}</dt>
+								<dd className="mt-0.5 text-sm text-muted-foreground">
+									{tool.summary}
+								</dd>
+							</div>
+						))}
+					</dl>
+					<p className="mt-6 text-sm text-pretty text-muted-foreground">
+						Results come from titles and tags, so listen before you choose. Each
+						track keeps its own license: credit the creator when it asks for it.
+					</p>
+				</section>
 			</div>
 		</div>
 	);

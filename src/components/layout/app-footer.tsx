@@ -11,9 +11,9 @@ const LINK_CLASS =
 export function AppFooter() {
 	return (
 		<footer className="page border-t pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm text-muted-foreground">
-			<div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-10">
-				<p className="max-w-3xl text-pretty">
-					Sound Shelf is a free way to find and play openly licensed audio from{" "}
+			<div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
+				<p className="max-w-2xl text-pretty leading-relaxed">
+					Sound Shelf brings together free, openly licensed audio from{" "}
 					<a
 						href="https://openverse.org"
 						target="_blank"
@@ -22,28 +22,30 @@ export function AppFooter() {
 					>
 						Openverse
 					</a>
-					: songs from Jamendo, sound effects and field recordings from
-					Freesound, and speech and archives from Wikimedia Commons. Each track
-					keeps its own Creative Commons or public-domain license: check it
-					before you reuse. No sign-up needed.{" "}
+					, including songs from Jamendo, sounds from Freesound and recordings
+					from Wikimedia Commons. Check each track’s license before reuse.{" "}
 					<ShellLink to="/ai" activeProps={{}} className={LINK_CLASS}>
 						Use it with AI
 					</ShellLink>
 				</p>
-				<p className="hidden shrink-0 items-center gap-3 md:flex">
-					<span>
-						<kbd className="font-sans font-semibold">Space</kbd> play/pause
-					</span>
-					<span>
-						<kbd className="font-sans font-semibold">← →</kbd> seek
-					</span>
-					<span>
-						<kbd className="font-sans font-semibold">⇧ ← →</kbd> prev/next
-					</span>
-					<span>
-						<kbd className="font-sans font-semibold">/</kbd> search
-					</span>
-				</p>
+				<ul
+					aria-label="Keyboard shortcuts"
+					className="hidden shrink-0 grid-cols-2 gap-x-8 gap-y-2 text-xs md:grid"
+				>
+					{[
+						["Space", "Play or pause"],
+						["/", "Search"],
+						["← →", "Seek"],
+						["⇧ ← →", "Skip track"],
+					].map(([key, label]) => (
+						<li key={key} className="flex items-center gap-2">
+							<kbd className="inline-flex min-w-12 items-center justify-center rounded-md border bg-card px-1.5 py-1 font-sans font-semibold text-foreground">
+								{key}
+							</kbd>
+							{label}
+						</li>
+					))}
+				</ul>
 			</div>
 		</footer>
 	);

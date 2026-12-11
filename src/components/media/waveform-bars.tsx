@@ -152,10 +152,7 @@ export function WaveformBars({
 					>
 						<path
 							d={path}
-							className={cn(
-								"fill-muted-foreground/35",
-								!hasData && "fill-muted-foreground/20",
-							)}
+							className={cn("fill-primary/45", !hasData && "fill-primary/25")}
 						/>
 						<path
 							d={path}
