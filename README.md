@@ -121,14 +121,15 @@ Development builds then add `debug_mode` to every event the app sends, so they s
 
 There are no ads, so the consent defaults deny every advertising signal (`ad_storage`, `ad_user_data`, `ad_personalization`), and Google signals and ad personalisation are off; only analytics storage is used.
 
-The app sends its own page views: one per new path or query, as the router commits the page and before the page reports anything itself, and never for a `#fragment` jump or a reload of the same address. Each page view also sets the page (title, address, referrer) for every later event, gtag's own included. The property's enhanced measurement therefore has **Page changes based on browser history events** and **Site search** turned off. Other enhanced measurement (scrolls, outbound clicks, file downloads) stays on. Email addresses are replaced with `[email]` in every parameter, addresses and titles included, since a search box invites them and Google's terms forbid personal information.
+The app sends its own page views: one per new path or query, as the router commits the page and before the page reports anything itself, and never for a `#fragment` jump or a reload of the same address. Each page view also sets the page (title, address, referrer) for every later event, gtag's own included. When a retry succeeds at the same URL, the title updates for later events without changing the referrer or adding another page view. The property's enhanced measurement therefore has **Page changes based on browser history events** and **Site search** turned off. Other enhanced measurement (scrolls, outbound clicks, file downloads) stays on. Email addresses are replaced with `[email]` in every parameter, addresses and titles included, since a search box invites them and Google's terms forbid personal information.
 
 Listening is measured as the share of the track heard. The player engine reads the audio element's `played` ranges, the parts of the track the browser reached by playing it, so seeking ahead never counts, a section played again counts once, and the order or timing of media events cannot change the result. It reports them on `timeupdate`, which keeps firing in background tabs, and when a listen ends. A listen is each start the engine reports: every track it plays, and an ended track played again (`replay`, which reloads the track so its ranges start afresh). Repeat-one keeps one listen while it loops: the loops play the same audio, so milestones and completion are reported once and a short sound left looping is not reported as hundreds of plays. When an expired file URL is refreshed mid-listen, what the old file played still counts.
 
 | Event | When | Parameters |
 | --- | --- | --- |
 | `page_view` | Each new page | `page_title`, `page_location`, `page_referrer` (the previous page), `page_type` (`discover`, `search`, `track`, `library`, `ai`, `not_found`, `error`) |
-| `search` | A search's results are on screen | `search_term`, `search_filters` (e.g. `length:short;source:freesound`), `filter_count`, `result_count` |
+| `search` | Results appear for a nonempty search term, including zero matches | `search_term`, `search_filters` (e.g. `length:short;source:freesound`), `filter_count`, `result_count` |
+| `browse_category` | Results appear for filters alone, such as Music or Pronunciations | `search_filters`, `filter_count`, `result_count` |
 | `select_content` | A track is opened from a list, or an AI client tab is picked | `content_type` (`track` or `ai_client`), `content_id`, `list_name` |
 | `audio_start` | A listen begins | track parameters, `list_name`, `start_reason` (`select`, `next`, `previous`, `jump`, `auto`, `retry`, `replay`), `queue_position`, `queue_length` |
 | `audio_progress` | 25, 50 and 75% of the track heard | track parameters, `percent` |
@@ -138,8 +139,8 @@ Listening is measured as the share of the track heard. The player engine reads t
 | `copy_attribution` | Attribution is copied | track parameters |
 | `download_click` | "Download at …" is clicked | track parameters, `link_domain` |
 | `copy_ai_snippet` | A setup snippet, the endpoint or an example prompt is copied on `/ai` | `snippet` (e.g. `setup:cursor`, `endpoint`, `prompt:2`) |
-| `rate_limited` | Openverse rate-limits this browser | `cooldown_seconds` |
-| `exception` | A page fails to load | `description`, `fatal` |
+| `rate_limited` | Once per continuous Openverse cooldown, including one already active at startup | `cooldown_seconds` remaining when reported |
+| `exception` | Once per route error, including each failed retry | `description`, `fatal` |
 
 Track parameters are `track_id`, `track_title`, `track_source`, `track_license` and `track_duration_sec`. `list_name` is the kind of list, such as `Search`, `Related`, `Featured`, `Liked tracks`, `Recently played` or `Player`.
 

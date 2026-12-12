@@ -14,7 +14,7 @@ import {
 	trackParams,
 } from "#/lib/analytics";
 import {
-	getRateLimitCooldownUntil,
+	getRateLimitCooldownId,
 	getRateLimitRemaining,
 	subscribeRateLimit,
 } from "#/lib/openverse";
@@ -99,25 +99,33 @@ export interface PageViewRouter {
  * the router is created, before its first load, so no load is missed.
  */
 export function trackPageViews(router: PageViewRouter) {
-	let lastLocation: string | null = null;
+	let lastPage: { location: string; title: string } | undefined;
 
 	function report() {
 		const location = pageLocation(window.location.href);
-		if (location === lastLocation) return;
-
 		const { title, pageType } = describePage(router.state.matches);
+		if (location === lastPage?.location) {
+			// A successful retry can replace the fallback title at the same URL.
+			// Keep the original referrer and the single view for this visit.
+			if (title !== lastPage.title) {
+				setGtagPage({ page_title: title });
+				lastPage.title = title;
+			}
+			return;
+		}
+
 		const page = {
 			page_title: title,
 			page_location: location,
 			// The first page's is the document's, the visit's source; passing
 			// it here redacts it like every other address.
-			page_referrer: lastLocation ?? document.referrer,
+			page_referrer: lastPage?.location ?? document.referrer,
 		};
 
 		setGtagPage(page);
 		trackEvent("page_view", { ...page, page_type: pageType });
 
-		lastLocation = location;
+		lastPage = { location, title };
 	}
 
 	const unsubscribers = [
@@ -128,6 +136,22 @@ export function trackPageViews(router: PageViewRouter) {
 	return () => {
 		for (const unsubscribe of unsubscribers) unsubscribe();
 	};
+}
+
+// The router can catch the previous match's error again during a retry.
+// A second failed request creates a new error, even with the same message.
+const reportedErrors = new WeakSet<object>();
+
+export function trackRouteException(error: unknown) {
+	if (error !== null && typeof error === "object") {
+		if (reportedErrors.has(error)) return;
+		reportedErrors.add(error);
+	}
+
+	trackEvent("exception", {
+		description: error instanceof Error ? error.message : String(error),
+		fatal: false,
+	});
 }
 
 /* -------------------------------- Listening ------------------------------ */
@@ -217,15 +241,20 @@ export function startPlayerAnalytics() {
 
 /* ------------------------------- Rate limit ------------------------------ */
 
-/** Reports each Openverse rate-limit cooldown once, as it begins. */
+// The cooldown outlives React subscriptions, including a Strict Mode remount.
+let reportedCooldownId = 0;
+
+/** Reports each continuous cooldown once, even if the first loader hit it. */
 export function startRateLimitAnalytics() {
-	let reportedUntil = 0;
+	function report() {
+		const id = getRateLimitCooldownId();
+		if (!id || id === reportedCooldownId) return;
 
-	return subscribeRateLimit(() => {
-		const until = getRateLimitCooldownUntil();
-		if (!until || until === reportedUntil) return;
-
-		reportedUntil = until;
+		reportedCooldownId = id;
 		trackEvent("rate_limited", { cooldown_seconds: getRateLimitRemaining() });
-	});
+	}
+
+	const unsubscribe = subscribeRateLimit(report);
+	report();
+	return unsubscribe;
 }
