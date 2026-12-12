@@ -1,17 +1,32 @@
+import {
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterProvider,
+} from "@tanstack/react-router";
+import { act, createElement, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RouteError } from "#/components/feedback/route-error";
 import type { HeardReport } from "#/features/player/engine";
 import type { PlayerState } from "#/features/player/store";
-import type { Audio } from "#/lib/openverse";
+import {
+	type Audio,
+	resetRateLimit,
+	startRateLimitCooldown,
+} from "#/lib/openverse";
 import { makeTrack } from "#/test/fixtures";
 import type { PageMatch } from "../analytics";
 
 const trackEvent = vi.fn();
+const setGtagPage = vi.fn();
 const startListeners = new Set<(track: Audio, start: unknown) => void>();
 const heardListeners = new Set<(report: HeardReport) => void>();
 
 vi.mock("#/lib/analytics", async (importOriginal) => ({
 	...(await importOriginal<typeof import("#/lib/analytics")>()),
 	trackEvent: (...args: unknown[]) => trackEvent(...args),
+	setGtagPage: (...args: unknown[]) => setGtagPage(...args),
 }));
 
 // The listening analytics only needs the engine's start and heard reports.
@@ -28,8 +43,14 @@ vi.mock("#/features/player/engine", () => ({
 	},
 }));
 
-const { describePage, pageLocation, startPlayerAnalytics, trackPageViews } =
-	await import("../analytics");
+const {
+	describePage,
+	pageLocation,
+	startPlayerAnalytics,
+	startRateLimitAnalytics,
+	trackPageViews,
+	trackRouteException,
+} = await import("../analytics");
 const { playerStore, INITIAL_PLAYER_STATE } = await import(
 	"#/features/player/store"
 );
@@ -109,7 +130,10 @@ describe("trackPageViews", () => {
 			.map(([, params]) => params);
 	}
 
-	beforeEach(() => trackEvent.mockClear());
+	beforeEach(() => {
+		trackEvent.mockClear();
+		setGtagPage.mockClear();
+	});
 
 	it("reports each new address once, with the previous page as referrer", () => {
 		const router = fakeRouter([
@@ -147,6 +171,111 @@ describe("trackPageViews", () => {
 				page_referrer: "http://localhost:3000/",
 				page_type: "search",
 			},
+		]);
+	});
+
+	it("counts actual failures and refreshes the title after a successful retry", async () => {
+		vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+		vi.stubGlobal("scrollTo", vi.fn());
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const loader = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("Unavailable"))
+			.mockRejectedValueOnce(new Error("Unavailable"))
+			.mockResolvedValue("Rain");
+		const router = createRouter({
+			history: createMemoryHistory({ initialEntries: ["/"] }),
+			routeTree: createRootRoute({
+				loader,
+				head: ({ match }) => ({
+					meta: [{ title: match.loaderData ?? "Track" }],
+				}),
+				component: () => createElement("h1", null, "Rain"),
+			}),
+			defaultErrorComponent: RouteError,
+			defaultOnCatch: trackRouteException,
+		});
+		const stop = trackPageViews(router);
+		const container = document.createElement("div");
+		const root = createRoot(container, { onCaughtError: () => {} });
+		const failures = () =>
+			trackEvent.mock.calls.filter(([name]) => name === "exception");
+
+		async function retry() {
+			const button = container.querySelector("button");
+			expect(button?.textContent).toContain("Try again");
+			await act(async () => button?.click());
+		}
+
+		try {
+			await act(async () => {
+				root.render(
+					createElement(
+						StrictMode,
+						null,
+						createElement(RouterProvider, { router }),
+					),
+				);
+			});
+			expect(failures()).toHaveLength(1);
+			await retry();
+			expect(failures()).toHaveLength(2);
+			await retry();
+
+			expect(loader).toHaveBeenCalledTimes(3);
+			expect(container.textContent).toContain("Rain");
+			expect(failures()).toHaveLength(2);
+			expect(views()).toHaveLength(1);
+			expect(setGtagPage.mock.calls).toEqual([
+				[expect.objectContaining({ page_title: "Track" })],
+				[{ page_title: "Rain" }],
+			]);
+		} finally {
+			stop();
+			await act(async () => root.unmount());
+			vi.unstubAllGlobals();
+		}
+	});
+});
+
+describe("startRateLimitAnalytics", () => {
+	let stop: () => void;
+
+	beforeEach(() => {
+		trackEvent.mockClear();
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		stop();
+		resetRateLimit();
+		vi.useRealTimers();
+	});
+
+	it("picks up an early 429 without repeating it on remount", () => {
+		startRateLimitCooldown(60);
+		vi.advanceTimersByTime(2000);
+		stop = startRateLimitAnalytics();
+		stop();
+		stop = startRateLimitAnalytics();
+		expect(trackEvent.mock.calls).toEqual([
+			["rate_limited", { cooldown_seconds: 58 }],
+		]);
+	});
+
+	it("counts extensions once and a new cooldown even before the old timer fires", () => {
+		stop = startRateLimitAnalytics();
+		startRateLimitCooldown(2);
+		vi.advanceTimersByTime(5);
+		startRateLimitCooldown(2);
+		startRateLimitCooldown(5);
+		vi.advanceTimersByTime(5000);
+		startRateLimitCooldown(3);
+		vi.runAllTimers();
+
+		expect(trackEvent.mock.calls).toEqual([
+			["rate_limited", { cooldown_seconds: 2 }],
+			["rate_limited", { cooldown_seconds: 3 }],
 		]);
 	});
 });

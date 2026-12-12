@@ -18,6 +18,14 @@ export interface TrackParams {
 	track_duration_sec?: number;
 }
 
+interface SearchResultParams {
+	/** Active filters as `key:value` pairs, e.g. "length:short;source:freesound". */
+	search_filters: string;
+	filter_count: number;
+	/** How many tracks Openverse matched in all. */
+	result_count: number;
+}
+
 export interface AnalyticsEvents {
 	page_view: {
 		page_title: string;
@@ -27,14 +35,8 @@ export interface AnalyticsEvents {
 		/** discover, search, track, library, ai, not_found or error. */
 		page_type: string;
 	};
-	search: {
-		search_term: string;
-		/** Active filters as `key:value` pairs, e.g. "length:short;source:freesound". */
-		search_filters: string;
-		filter_count: number;
-		/** How many tracks Openverse matched in all. */
-		result_count: number;
-	};
+	search: SearchResultParams & { search_term: string };
+	browse_category: SearchResultParams;
 	select_content:
 		| { content_type: "track"; content_id: string; list_name: string }
 		| { content_type: "ai_client"; content_id: string };

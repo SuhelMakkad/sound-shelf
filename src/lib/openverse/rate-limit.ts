@@ -12,6 +12,7 @@ export const DEFAULT_COOLDOWN_SECONDS = 60;
 type Listener = () => void;
 
 let cooldownUntil = 0;
+let cooldownId = 0;
 const listeners = new Set<Listener>();
 
 function notify() {
@@ -19,10 +20,13 @@ function notify() {
 }
 
 export function startRateLimitCooldown(retryAfterSeconds: number | null) {
+	const now = Date.now();
 	const seconds = retryAfterSeconds ?? DEFAULT_COOLDOWN_SECONDS;
-	const until = Date.now() + Math.max(1, seconds) * 1000;
+	const until = now + Math.max(1, seconds) * 1000;
 	if (until <= cooldownUntil) return;
 
+	// Concurrent requests can extend the deadline of the same cooldown.
+	if (now >= cooldownUntil) cooldownId += 1;
 	cooldownUntil = until;
 	notify();
 
@@ -32,6 +36,11 @@ export function startRateLimitCooldown(retryAfterSeconds: number | null) {
 		},
 		until - Date.now() + 50,
 	);
+}
+
+/** Stable across extensions, zero while requests are allowed. */
+export function getRateLimitCooldownId() {
+	return getRateLimitCooldownUntil() ? cooldownId : 0;
 }
 
 /** Seconds left in the current cooldown, or 0 when requests are allowed. */
